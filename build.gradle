@@ -1,0 +1,52 @@
+plugins {
+    id "java-library"
+    id "base.base-conventions"
+    id "base.checkstyle"
+    id "base.fill-build-constants"
+    id "vialegacy.publishing-conventions"
+    id "via.run-with-viaproxy-task"
+    id "net.raphimc.class-token-replacer" version "1.1.7"
+}
+
+repositories {
+    maven {
+        name = "ViaVersion"
+        url = "https://repo.viaversion.com"
+
+        content {
+            includeGroupByRegex "com\\.viaversion(\\..+)?"
+            includeGroupByRegex "net\\.raphimc(\\..+)?"
+        }
+    }
+}
+
+dependencies {
+    compileOnly "com.viaversion:viaversion-common:5.13.0"
+    compileOnly "com.google.guava:guava:33.7.2-jre"
+    compileOnly "io.netty:netty-handler:4.2.19.Final"
+
+    testImplementation "com.viaversion:viaversion-common:5.13.0"
+    testImplementation "com.google.guava:guava:33.7.2-jre"
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.11.4"
+
+    api("com.seedfinding:mc_biome:1.171.1") {
+        transitive = false
+    }
+    api("com.seedfinding:mc_noise:1.171.1") {
+        transitive = false
+    }
+    api("com.seedfinding:mc_seed:1.171.2") {
+        transitive = false
+    }
+    api("com.seedfinding:mc_math:1.171.0") {
+        transitive = false
+    }
+    api("com.seedfinding:mc_core:1.210.0") {
+        transitive = false
+    }
+}
+
+test {
+    useJUnitPlatform()
+}
