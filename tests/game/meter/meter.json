@@ -1,0 +1,1 @@
+{"required": true, "package": "meter", "compatibilityLevel": "JAVA_25", "client": ["ClickMixin", "CorrectMixin", "DelayMixin", "PosMixin", "TickMixin"]}

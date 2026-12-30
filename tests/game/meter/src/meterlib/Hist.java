@@ -1,0 +1,1 @@
+package meterlib; public class Hist { static final String[] h = new String[256]; public static void put(long t, String s) { h[(int)(t & 255)] = t + ":" + s; } public static String get(long t) { return h[(int)(t & 255)]; } }

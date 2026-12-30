@@ -64,6 +64,10 @@ causing trouble.
 - For a new Minecraft Java version you need a build of this mod made for it. Fabric won't start with the old one.
 - Some servers' anti-cheat may not accept a modified client.
 
+## Maintenance
+
+The steps for a weekly look at new Minecraft versions are in [`maintenance/README.md`](maintenance/README.md).
+
 ## Build
 
 Needs Java 25 and Gradle 9.9 or newer: `gradle build`. The mod ends up in `build/libs`. The first build takes a while, because it
