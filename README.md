@@ -3,15 +3,18 @@
 A Fabric mod for Minecraft Java 26.4 and 26.4.1 that adds a Java / Bedrock switch to the home screen.
 
 In Bedrock mode you can join Bedrock servers, Realms, Xbox friends' worlds and worlds on the same Wi-Fi.
-The Bedrock connection itself is done by [ViaFabricPlus](https://modrinth.com/mod/viafabricplus) and
-[ViaFabricPlus Bedrock](https://modrinth.com/mod/viafabricplus-bedrock).
+The Bedrock connection itself, including the Microsoft sign-in, is done by
+[ViaFabricPlusPeaks](https://modrinth.com/mod/viafabricpluspeaks), a community fork of ViaFabricPlus.
 
-**[Download edition-switch-1.2.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.2.0.jar)** (35 MB)
+**[Download edition-switch-1.3.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.3.0.jar)** (32 MB)
 
 ## Install
 
-Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.2.0.jar` in your
-`mods` folder. Both Bedrock mods are inside it and are added to the folder the first time you choose Bedrock.
+Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.3.0.jar` in your
+`mods` folder. The Bedrock mod is inside it and is added to the folder the first time you choose Bedrock.
+
+Coming from 1.2.0 or older? Just replace the jar. The two older Bedrock mods are replaced when Minecraft closes, so start it
+twice, then sign in to Bedrock again.
 
 ## Use
 
@@ -21,7 +24,7 @@ Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `ed
 
 ## Updates
 
-Every launch, the mod asks [Modrinth](https://modrinth.com) for new releases of ViaFabricPlus, ViaFabricPlus Bedrock and
+Every launch, the mod asks [Modrinth](https://modrinth.com) for new releases of ViaFabricPlusPeaks and
 itself. They download in the background and are installed when Minecraft closes. Each Minecraft instance with the mod
 keeps itself up to date.
 
@@ -44,8 +47,8 @@ files, to Modrinth.
 
 ## Minecraft 26.4
 
-ViaFabricPlus Bedrock has no release for 26.4. The 26.4.1 one is used there: its version check is widened when it is installed,
-and ViaFabricPlus is told to translate for 26.4.
+ViaFabricPlusPeaks no longer gets updates for 26.4. The 26.4.1 one is used there: its version check is widened when it is
+installed, and it is told to translate for 26.4.
 
 ## Which mods are on
 
@@ -54,7 +57,7 @@ Fabric can't unload a mod while the game is running, so mods change when Minecra
 
 | Mod | Java | Bedrock |
 | --- | --- | --- |
-| ViaFabricPlus and its addons | off | on |
+| ViaFabricPlusPeaks and mods that need it | off | on |
 | Mods that add blocks, items or creatures | on | off |
 | Everything else | on | on |
 
@@ -66,8 +69,8 @@ causing trouble.
 
 ## Known limits
 
-- Bedrock play is incomplete. See [what ViaBedrock supports](https://github.com/RaphiMC/ViaBedrock#features).
-- When Bedrock updates, joining can stop working until ViaFabricPlus Bedrock is updated. That update then installs itself.
+- Bedrock play is incomplete, so some features behave differently or are missing.
+- When Bedrock updates, joining can stop working until ViaFabricPlusPeaks is updated. That update then installs itself.
 - For a new Minecraft Java version you need a build of this mod made for it. Fabric won't start with the old one.
 - Some servers' anti-cheat may not accept a modified client.
 
@@ -80,6 +83,7 @@ The `curseforge` folder has the project page and steps.
 
 ## Credits
 
-The jar contains copies of [ViaFabricPlus](https://github.com/ViaVersion/ViaFabricPlus) and ViaFabricPlus Bedrock by
-their authors, both under GPL-3.0. They are
+The jar contains a copy of [ViaFabricPlusPeaks](https://github.com/Peaks2000/ViaFabricPlusPeaks), which is based on
+[ViaFabricPlus](https://github.com/ViaVersion/ViaFabricPlus) and
+[ViaBedrock](https://github.com/RaphiMC/ViaBedrock), all under GPL-3.0. It is
 unmodified, except that on Minecraft 26.4 the accepted game version is widened during installation. Edition Switch is licensed under GPL-3.0 as well.

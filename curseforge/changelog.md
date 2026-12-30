@@ -1,3 +1,10 @@
+## 1.3.0
+
+- The inventory, crafting tables, chests, furnaces and other blocks with a screen now work in Bedrock worlds
+- Far less snapping back when you move on a connection with lag
+- Uses ViaFabricPlusPeaks for Bedrock. It replaces the two older Bedrock mods by itself, and you sign in once more
+- Friends' worlds and worlds on the same Wi-Fi are in one list
+
 ## 1.2.0
 
 - Works with Minecraft 26.4 as well as 26.4.1

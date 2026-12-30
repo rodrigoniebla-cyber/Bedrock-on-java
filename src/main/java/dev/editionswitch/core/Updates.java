@@ -32,6 +32,11 @@ import net.fabricmc.loader.api.metadata.version.VersionPredicate;
  * because of a missing requirement. The replaced file is kept until the new one has reached the home screen.
  */
 public final class Updates {
+    /** What the fork that is used now calls itself, next to the id it took over. */
+    private static final String PEAKS = "viafabricpluspeaks";
+    /** Was used up to version 1.2.0 of this mod. */
+    private static final String ADDON = "viafabricplus-bedrock";
+
     private final Path waiting;
     private final Path previous;
     private final Path discarded;
@@ -194,18 +199,27 @@ public final class Updates {
             Path target = mods.resolve(update.file().getFileName() + (enabled ? "" : ModScanner.OFF_SUFFIX));
             if (old != null) {
                 result.remove(old);
-                String name = old.file().getFileName().toString();
-                if (!old.enabled()) {
-                    name = name.substring(0, name.length() - ModScanner.OFF_SUFFIX.length());
-                }
-                moves.add(new Move(update.id(), new ModFiles.Move(old.file(), previous.resolve(update.id()).resolve(name)), false, false));
+                moves.add(new Move(update.id(), new ModFiles.Move(old.file(), previous.resolve(update.id()).resolve(enabledName(old))), false, false));
             } else {
                 settings.turnedOff.add(update.id());
+            }
+            if (update.provided().contains(PEAKS)) {
+                // Contains the addon, so the separate one has to go. It comes back if the update is undone.
+                ModJar addon = active(current, settings, ADDON);
+                if (addon != null) {
+                    result.remove(addon);
+                    moves.add(new Move(update.id(), new ModFiles.Move(addon.file(), previous.resolve(update.id()).resolve(enabledName(addon))), false, false));
+                }
             }
             moves.add(new Move(update.id(), new ModFiles.Move(update.file(), target), true, old == null));
             result.add(update.at(target, enabled));
         }
         return new Result(List.copyOf(result), List.copyOf(moves));
+    }
+
+    private static String enabledName(ModJar mod) {
+        String name = mod.file().getFileName().toString();
+        return mod.enabled() ? name : name.substring(0, name.length() - ModScanner.OFF_SUFFIX.length());
     }
 
     /** Leaves out updates until the rest fits together and with the installed mods. */
@@ -258,9 +272,11 @@ public final class Updates {
     /** Clears the way for new moves. Only the latest replaced version of a mod is kept. */
     public void prepare(Result result) throws IOException {
         Files.createDirectories(mods);
+        for (String id : result.moves().stream().map(Move::id).distinct().toList()) {
+            forget(id);
+        }
         for (Move move : result.moves()) {
             if (!move.installs()) {
-                forget(move.id());
                 Files.createDirectories(move.files().to().getParent());
             }
         }
@@ -285,8 +301,8 @@ public final class Updates {
             settings.rejected.add(id + " " + tried);
             Files.createDirectories(discarded);
             moves.add(new ModFiles.Move(broken.file(), discarded.resolve(System.nanoTime() + "-" + broken.file().getFileName())));
-            if (!old.isEmpty()) {
-                moves.add(new ModFiles.Move(old.getFirst().file(), mods.resolve(old.getFirst().file().getFileName()
+            for (ModJar mod : old) {
+                moves.add(new ModFiles.Move(mod.file(), mods.resolve(mod.file().getFileName()
                     + (broken.enabled() ? "" : ModScanner.OFF_SUFFIX))));
             }
         }
@@ -312,7 +328,7 @@ public final class Updates {
         }
         for (ModJar update : waiting()) {
             ModJar installed = active(current, settings, update.id());
-            if (installed != null && !isNewer(update.version(), installed.version())) {
+            if (update.id().equals(ADDON) || installed != null && !isNewer(update.version(), installed.version())) {
                 Files.deleteIfExists(update.file());
             }
         }
@@ -326,6 +342,11 @@ public final class Updates {
                 }
             }
         }
+    }
+
+    /** Whether a mod's version is the one listed on Modrinth. Some files add "-modrinth.1" to it. */
+    public static boolean isVersion(String version, String listed) {
+        return version.equals(listed) || version.startsWith(listed + "-modrinth.");
     }
 
     public static boolean isNewer(String version, String than) {

@@ -35,8 +35,7 @@ dependencies {
         implementation include(fabricApi.module(it, fabric_api_version))
     }
 
-    bedrockMods("maven.modrinth:viafabricplus:${vfp_version}") { transitive = false }
-    bedrockMods("maven.modrinth:viafabricplus-bedrock:${vfp_bedrock_version}") { transitive = false }
+    bedrockMods("maven.modrinth:viafabricpluspeaks:${peaks_version}") { transitive = false }
     compileOnly files(configurations.bedrockMods)
     compileOnly files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
     testImplementation files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
@@ -63,10 +62,10 @@ java {
 
 test { useJUnitPlatform() }
 
-// The Bedrock mods travel inside the jar as plain files. As regular nested mods they would always be on.
+// The Bedrock mod travels inside the jar as a plain file. As a regular nested mod it would always be on.
 def bundledIndex = tasks.register('bundledIndex') {
     def file = layout.buildDirectory.file('bundled/index.json')
-    def json = groovy.json.JsonOutput.toJson(['viafabricplus': vfp_version, 'viafabricplus-bedrock': vfp_bedrock_version])
+    def json = groovy.json.JsonOutput.toJson(['viafabricplus': peaks_version])
     inputs.property 'json', json
     outputs.file file
     doLast { file.get().asFile.text = json }
@@ -77,7 +76,7 @@ jar {
     into('edition_switch_bundled') {
         from bundledIndex
         from(configurations.bedrockMods) {
-            rename { it.startsWith('viafabricplus-bedrock') ? 'viafabricplus-bedrock.jar' : 'viafabricplus.jar' }
+            rename { 'viafabricplus.jar' }
         }
     }
 }

@@ -25,10 +25,19 @@ abstract class TitleScreenMixin extends Screen {
     @Inject(method = "init", at = @At("HEAD"))
     private void editionSwitch$prepare(CallbackInfo ci) {
         ContentMods.check();
-        EditionSwitch.started();
         if (EditionSwitch.bedrockLoaded()) {
-            BedrockBridge.selectProtocol(EditionSwitch.isBedrock());
+            try {
+                BedrockBridge.check();
+                BedrockBridge.selectProtocol(EditionSwitch.isBedrock());
+            } catch (LinkageError changed) {
+                if (EditionSwitch.tryingUpdates()) {
+                    // Closes the game, which puts the previous version back.
+                    throw changed;
+                }
+                EditionSwitch.LOGGER.error("This version of ViaFabricPlusPeaks doesn't work with Edition Switch", changed);
+            }
         }
+        EditionSwitch.started();
     }
 
     @Inject(method = "init", at = @At("TAIL"))

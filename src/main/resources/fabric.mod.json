@@ -3,7 +3,7 @@
   "id": "edition_switch",
   "version": "${version}",
   "name": "Edition Switch",
-  "description": "Switch between Java and Bedrock on the home screen. Bedrock mode joins Bedrock servers, Realms, friends' worlds and worlds on the same network, using ViaFabricPlus and its Bedrock addon.",
+  "description": "Switch between Java and Bedrock on the home screen. Bedrock mode joins Bedrock servers, Realms, friends' worlds and worlds on the same network, using ViaFabricPlusPeaks.",
   "license": "GPL-3.0-only",
   "environment": "client",
   "entrypoints": { "preLaunch": ["dev.editionswitch.EditionSwitch"] },

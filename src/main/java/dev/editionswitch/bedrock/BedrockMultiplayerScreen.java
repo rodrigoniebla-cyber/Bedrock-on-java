@@ -2,7 +2,6 @@ package dev.editionswitch.bedrock;
 
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.FrameLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,12 +29,7 @@ public final class BedrockMultiplayerScreen extends Screen {
                 settings -> settings.paddingBottom(8));
         }
         layout.addChild(button("edition_switch.multiplayer.servers", () -> minecraft.gui.setScreen(new JoinMultiplayerScreen(this))));
-        Button friends = layout.addChild(button("edition_switch.multiplayer.friends", () -> BedrockBridge.openFriends(this)));
-        friends.active = signedIn;
-        if (!signedIn) {
-            friends.setTooltip(Tooltip.create(Component.translatable("edition_switch.sign_in_first")));
-        }
-        layout.addChild(button("edition_switch.multiplayer.lan", () -> minecraft.gui.setScreen(new LanWorldsScreen(this))));
+        layout.addChild(button("edition_switch.multiplayer.worlds", () -> BedrockBridge.openWorlds(this)));
 
         String name = BedrockBridge.accountName();
         Component account = !signedIn ? Component.translatable("edition_switch.sign_in")

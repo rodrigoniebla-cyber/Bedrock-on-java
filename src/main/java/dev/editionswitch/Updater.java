@@ -18,15 +18,15 @@ import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Gets the Bedrock mods out of this mod's own jar, and new versions of all three from Modrinth. */
+/** Gets the Bedrock mod out of this mod's own jar, and new versions of both from Modrinth. */
 final class Updater {
     /** Can point at a local server for testing. */
-    private static final String API = System.getProperty("editionswitch.api", "https://api.MODRINTH.com/v2");
+    private static final String API = System.getProperty("editionswitch.api", "https://api.modrinth.com/v2");
     private static final Map<String, String> PROJECTS = new LinkedHashMap<>();
 
     static {
-        PROJECTS.put("viafabricplus", "rIC2XJV4");
-        PROJECTS.put("viafabricplus-bedrock", "bKhHBluE");
+        // ViaFabricPlusPeaks, a fork that keeps the id of the original.
+        PROJECTS.put("viafabricplus", "SVPtuKbr");
     }
 
     static final Modrinth MODRINTH = new Modrinth(API, version("minecraft"), "edition-switch/" + version(Planner.OWN_ID));
@@ -37,7 +37,7 @@ final class Updater {
         this.updates = updates;
     }
 
-    /** Makes the bundled Bedrock mods available if they are missing or older. Needs no internet. */
+    /** Makes the bundled Bedrock mod available if it is missing or older. Needs no internet. */
     void unpackBundled(List<ModJar> mods, Settings settings) throws IOException {
         try (InputStream index = resource("index.json")) {
             if (index == null) {
@@ -98,18 +98,15 @@ final class Updater {
         }
     }
 
-    /** Whether we look after this mod: not if the player turned it off or uses the Peaks fork instead. */
+    /** Whether we look after this mod: not if the player turned it off. */
     private static boolean wanted(String id, List<ModJar> mods, Settings settings) {
-        if (mods.stream().anyMatch(mod -> mod.provided().contains("viafabricpluspeaks"))) {
-            return false;
-        }
         return mods.stream().noneMatch(mod -> mod.id().equals(id)) || installedVersion(id, mods, settings) != null;
     }
 
     /** Whether the version, or a newer one, is there. */
     private static boolean has(String id, String version, List<ModJar> mods, Settings settings) {
         return mods.stream().anyMatch(mod -> mod.id().equals(id) && (mod.enabled() || settings.turnedOff.contains(id))
-            && (mod.version().equals(version) || Updates.isNewer(mod.version(), version)));
+            && (Updates.isVersion(mod.version(), version) || Updates.isNewer(mod.version(), version)));
     }
 
     static String installedVersion(String id, List<ModJar> mods, Settings settings) {

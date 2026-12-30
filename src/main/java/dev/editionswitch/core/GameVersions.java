@@ -14,9 +14,9 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Lets the Bedrock mods for Minecraft 26.4.1 run on 26.4.
+ * Lets the Bedrock mod for Minecraft 26.4.1 run on 26.4.
  *
- * <p>ViaFabricPlus Bedrock was never released for 26.4, but the 26.4.1 one works there: ViaFabricPlus includes the translation
+ * <p>ViaFabricPlusPeaks no longer gets updates for 26.4, but the 26.4.1 one works there: it includes the translation
  * between the two, once it is told which one is running (see NativeVersionMixin).
  */
 public final class GameVersions {

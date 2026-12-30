@@ -262,4 +262,25 @@ class UpdatesTest {
         assertEquals(List.of(other, popular), Similar.rank(List.of(map), List.of(popular, map, other)));
         assertEquals(Set.of("adventure", "utility"), Similar.categories(List.of(map)));
     }
+
+    @Test
+    void theForkReplacesBothOldBedrockModsAndCanBeUndone() throws IOException {
+        for (Edition edition : Edition.values()) {
+            String off = edition == Edition.JAVA ? ".disabled" : "";
+            Files.write(mods.resolve("vfp.jar" + off), jar(VFP, "5.2.2", ""));
+            Files.write(mods.resolve("addon.jar" + off), jar(ADDON, "1.3.0", "\"viafabricplus\":\">=5.2.1\""));
+            settings.turnedOff.addAll(Set.of(VFP, ADDON));
+            settings.rejected.clear();
+            String fork = jarText(VFP, "6.12.21-modrinth.1", "").replace("\"depends\"", "\"provides\":[\"viafabricpluspeaks\"],\"depends\"");
+            updates.add(VFP, "peaks.jar", new ByteArrayInputStream(jar(fork)), null, mod -> false, any -> "5.2.2");
+            close(edition);
+            assertEquals(Set.of("peaks.jar" + off), files());
+            undo(VFP);
+            assertEquals(Set.of("vfp.jar" + off, "addon.jar" + off), files());
+            assertTrue(settings.isRejected(VFP, "6.12.21"));
+            assertFalse(settings.isRejected(VFP, "6.12.2"));
+            Files.delete(mods.resolve("vfp.jar" + off));
+            Files.delete(mods.resolve("addon.jar" + off));
+        }
+    }
 }

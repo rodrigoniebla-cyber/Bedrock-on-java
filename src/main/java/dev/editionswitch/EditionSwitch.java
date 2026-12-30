@@ -37,7 +37,7 @@ public final class EditionSwitch implements PreLaunchEntrypoint {
     private static final Updater UPDATER = new Updater(UPDATES);
     private static final long LAUNCHED = System.currentTimeMillis();
     private static final boolean BEDROCK_LOADED = FabricLoader.getInstance().isModLoaded("viafabricplus")
-        && EditionSwitch.class.getResource("/com/viaversion/viafabricplus/bedrock/ViaFabricPlusBedrock.class") != null;
+        && EditionSwitch.class.getResource("/com/viaversion/viafabricplus/screen/impl/bedrock/BedrockWorldsScreen.class") != null;
 
     private static volatile Settings settings = new Settings();
     /** The mods folder with the waiting updates in it. */
@@ -100,7 +100,7 @@ public final class EditionSwitch implements PreLaunchEntrypoint {
         return Planner.plan(mods(), settings, edition);
     }
 
-    /** Whether both Bedrock mods are in the mods folder and will be active in Bedrock mode. */
+    /** Whether the Bedrock mod is in the mods folder and will be active in Bedrock mode. */
     public static boolean bedrockInstalled() {
         Set<String> ids = new HashSet<>();
         for (ModJar mod : mods()) {
@@ -108,7 +108,7 @@ public final class EditionSwitch implements PreLaunchEntrypoint {
                 ids.add(mod.id());
             }
         }
-        return BEDROCK_LOADED || ids.contains("viafabricplus") && ids.contains("viafabricplus-bedrock");
+        return BEDROCK_LOADED || ids.contains("viafabricplus");
     }
 
     public static synchronized void rescan() {
@@ -150,6 +150,11 @@ public final class EditionSwitch implements PreLaunchEntrypoint {
         List<String> ready = readyUpdates;
         readyUpdates = List.of();
         return ready;
+    }
+
+    /** Whether something that was just installed is running for the first time. */
+    public static boolean tryingUpdates() {
+        return !started && !runningUnproven().isEmpty();
     }
 
     static Updates updates() {
