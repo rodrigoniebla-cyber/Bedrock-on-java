@@ -6,6 +6,8 @@ In Bedrock mode you can join Bedrock servers, Realms, Xbox friends' worlds and w
 The Bedrock connection itself is done by [ViaFabricPlus](https://modrinth.com/mod/viafabricplus) and
 [ViaFabricPlus Bedrock](https://modrinth.com/mod/viafabricplus-bedrock).
 
+**[Download edition-switch-1.2.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.2.0.jar)** (35 MB)
+
 ## Install
 
 Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.2.0.jar` in your
