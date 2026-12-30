@@ -7,19 +7,20 @@ The Bedrock connection itself, including the Microsoft sign-in, is done by
 our own Bedrock mod, which is based on [ViaFabricPlusPeaks](https://github.com/Peaks2000/ViaFabricPlusPeaks). Its source is in
 the [`bedrock`](bedrock) folder.
 
-**[Download edition-switch-1.4.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.4.0.jar)** (32 MB)
+**[Download edition-switch-1.5.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.5.0.jar)** (32 MB)
 
 ## Install
 
-Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.4.0.jar` in your
-`mods` folder. The Bedrock mod is inside it and is added to the folder the first time you choose Bedrock.
+Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.5.0.jar` in your
+`mods` folder. The Bedrock mod is inside it and is added to the folder when Minecraft closes for the first time, so start it twice.
 
 Coming from an older version? Just replace the jar. The older Bedrock mods are replaced when Minecraft closes, so start it twice.
 Coming from 1.2.0 or older, sign in to Bedrock again.
 
 ## Use
 
-- Pick **Java** or **Bedrock** on the home screen. If mods have to change, Minecraft closes. Start it again from your launcher.
+- Pick **Java** or **Bedrock** on the home screen. It switches right away, unless you have mods that add blocks, items or
+  creatures. Those have to be turned off for Bedrock, so Minecraft closes and you start it again from your launcher.
 - In Bedrock mode, choose **Bedrock Multiplayer > Sign In to Bedrock** once, with the Microsoft account you use for Bedrock.
 - Singleplayer always opens your Java worlds. Bedrock servers are kept in their own list.
 
@@ -42,12 +43,13 @@ files, to Modrinth.
 
 ## Which mods are on
 
-Fabric can't unload a mod while the game is running, so mods change when Minecraft closes. A mod that is off gets
+Bedrock support stays loaded but does nothing while you play Java, so most players never need a restart.
+Mods that add blocks, items or creatures stop you from joining Bedrock, and Fabric can't unload a mod while the game is running.
+So those change when Minecraft closes. A mod that is off gets
 `.disabled` added to its file name, which Prism, Modrinth App and CurseForge also understand.
 
 | Mod | Java | Bedrock |
 | --- | --- | --- |
-| Edition Switch Bedrock and mods that need it | off | on |
 | Mods that add blocks, items or creatures | on | off |
 | Everything else | on | on |
 

@@ -11,9 +11,9 @@ You sign in once with the Microsoft account you use for Bedrock. Singleplayer al
 
 ## The right mods for each edition
 
-Mods that add blocks, items or creatures are turned off in Bedrock mode, because they can't work there. The Bedrock mod is turned off in Java mode. Press **...** next to the switch to change this for any mod.
+Mods that add blocks, items or creatures are turned off in Bedrock mode, because they stop you from joining. The Bedrock mod stays loaded but does nothing in Java mode. Press **...** next to the switch to change this for any mod.
 
-Minecraft closes when mods have to change. Start it again from your launcher.
+You switch right on the home screen, without a restart. Only if mods have to be turned on or off, Minecraft closes and you start it again from your launcher.
 
 ## Find mods and texture packs
 

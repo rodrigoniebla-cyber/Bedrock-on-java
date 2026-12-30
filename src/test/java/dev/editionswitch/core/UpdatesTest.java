@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -78,7 +79,15 @@ class UpdatesTest {
     }
 
     @Test
-    void bedrockModsAppearOnlyOnceBedrockIsChosen() throws IOException {
+    void theBedrockModIsInstalledInEitherEdition() throws IOException {
+        assertTrue(add(VFP, "5.2.2", ""));
+        close(Edition.JAVA);
+        assertEquals(Set.of("viafabricplus-5.2.2.jar"), files());
+    }
+
+    @Test
+    void modsForBedrockOnlyAppearOnceBedrockIsChosen() throws IOException {
+        settings.rules.putAll(Map.of(VFP, Rule.BEDROCK, ADDON, Rule.BEDROCK));
         assertTrue(add(VFP, "5.2.2", ""));
         assertTrue(add(ADDON, "1.3.0", "\"viafabricplus\":\">=5.2.1\",\"minecraft\":\"26.4.1\""));
         close(Edition.JAVA);
@@ -91,6 +100,7 @@ class UpdatesTest {
 
     @Test
     void updatesReplaceTheOldFileWhetherItIsOnOrOff() throws IOException {
+        settings.rules.put(VFP, Rule.BEDROCK);
         Files.write(mods.resolve("old.jar"), jar(VFP, "5.2.1", ""));
         add(VFP, "5.2.2", "");
         close(Edition.BEDROCK);
@@ -255,6 +265,7 @@ class UpdatesTest {
     @Test
     void theForkReplacesBothOldBedrockModsAndCanBeUndone() throws IOException {
         String old = "6.12.21-modrinth.1";
+        settings.rules.putAll(Map.of(VFP, Rule.BEDROCK, ADDON, Rule.BEDROCK));
         for (Edition edition : Edition.values()) {
             String off = edition == Edition.JAVA ? ".disabled" : "";
             Files.write(mods.resolve("vfp.jar" + off), jar(VFP, old, ""));

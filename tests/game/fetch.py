@@ -19,6 +19,7 @@ for version in versions:
     for l in text(f'https://meta.fabricmc.net/v2/versions/loader/{version}/{loader}/profile/json')['libraries']:
         g, a, n = l['name'].split(':')[:3]; path = f"{g.replace('.', '/')}/{a}/{n}/{a}-{n}.jar"
         libs[tuple(path.split('/')[:-2]) + (f'{a}-.jar',)] = p = f'{W}/libs/{path}'; jobs[p] = (l['url'] + path, None)
+    s = v['downloads']['server']; jobs[f'{W}/server-{version}.jar'] = (s['url'], s['sha1'])
     client = f'{W}/libs/client-{version}.jar'; c = v['downloads']['client']; jobs[client] = (c['url'], c['sha1'])
     index = text(v['assetIndex']['url']); os.makedirs(f'{W}/assets/indexes', exist_ok=True)
     json.dump(index, open(f"{W}/assets/indexes/{v['assetIndex']['id']}.json", 'w'))

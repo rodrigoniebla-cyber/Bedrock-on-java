@@ -1,3 +1,8 @@
+## 1.5.0
+
+- Switch between Java and Bedrock without a restart
+- Only mods that add blocks, items or creatures still need one, because they stop you from joining Bedrock
+
 ## 1.4.0
 
 - Our own Bedrock mod, based on ViaFabricPlusPeaks. It replaces the one from before by itself

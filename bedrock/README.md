@@ -15,6 +15,7 @@ version to the original authors.
 
 - Own name, version numbers and links
 - Runs on Minecraft 26.4 as well as 26.4.1
+- Hides the "Bedrock Friends" button while playing Java
 - Builds the translators from this repository
 - Doesn't include the button that joins servers blocked by Mojang. Leave it out when taking over fixes, too
 

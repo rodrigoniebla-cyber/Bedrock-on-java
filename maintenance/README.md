@@ -14,7 +14,7 @@
 4. Raise the version numbers, add the version to `curseforge/changelog.md`, and update the jar name in `README.md` and
    `curseforge/HOW-TO-PUBLISH.md`.
 5. `gradle release` (Java 25, Gradle 9.9 or newer). It runs all unit tests. Maven Central sometimes answers 429; wait and repeat.
-6. Test in the real game, for every version in `download/latest.json`, one after the other (about two minutes each):
+6. Test in the real game, for every version in `download/latest.json`, one after the other (about three minutes each):
 
        bash tests/game/prepare.sh /some/empty/folder
        bash tests/game/run.sh /some/empty/folder download/edition-switch-VERSION.jar 26.4.1

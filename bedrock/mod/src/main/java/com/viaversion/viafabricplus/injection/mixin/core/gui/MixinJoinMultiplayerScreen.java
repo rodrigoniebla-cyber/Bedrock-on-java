@@ -123,6 +123,8 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
             this.addRenderableWidget(this.viaFabricPlus$button);
             this.addRenderableWidget(this.viaFabricPlus$bedrockFriendsButton);
         }
+        // Edition Switch: this mod also stays loaded on Java, where Bedrock friends have no place.
+        this.viaFabricPlus$bedrockFriendsButton.setVisible(ProtocolTranslator.isBedrock(ProtocolTranslator.getSelectedVersion()));
         orientation.getPositioner().setPosition(this.viaFabricPlus$button, this.width, this.height);
         final boolean bottomCorner = orientation == Orientation.LEFT_BOTTOM || orientation == Orientation.RIGHT_BOTTOM;
         this.viaFabricPlus$bedrockFriendsButton.setPosition(this.viaFabricPlus$button.getX(),

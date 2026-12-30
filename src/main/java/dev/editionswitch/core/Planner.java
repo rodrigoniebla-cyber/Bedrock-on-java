@@ -36,10 +36,11 @@ public final class Planner {
     private Planner() {
     }
 
+    /**
+     * Mods that add blocks, items or creatures break joining Bedrock, so they are only on for Java. Everything else is always on.
+     * That includes the Bedrock mod, which does nothing on Java, so that the edition can change without a restart.
+     */
     public static Rule defaultRule(ModJar mod, Settings settings) {
-        if (BEDROCK_MODS.contains(mod.id()) || mod.depends().stream().anyMatch(BEDROCK_MODS::contains)) {
-            return Rule.BEDROCK;
-        }
         return settings.contentMods.contains(mod.id()) ? Rule.JAVA : Rule.BOTH;
     }
 

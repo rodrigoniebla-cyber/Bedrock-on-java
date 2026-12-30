@@ -54,19 +54,30 @@ class ModSwitchingTest {
     }
 
     @Test
-    void eachEditionGetsItsOwnModsAndSwitchingBackRestoresThem() throws IOException {
+    void onlyModsWithBlocksChangeSoOthersSwitchWithoutARestart() throws IOException {
         mod("vfp.jar", "viafabricplus");
         mod("vfpb.jar", "viafabricplus-bedrock", "viafabricplus");
-        mod("furniture.jar", "furniture");
         mod("sodium.jar", "sodium");
+        for (Edition edition : Edition.values()) {
+            assertTrue(Planner.plan(ModScanner.scan(mods), settings, edition).isEmpty());
+        }
+        mod("furniture.jar", "furniture");
         settings.contentMods.add("furniture");
-
-        switchTo(Edition.JAVA);
-        assertEquals(Set.of("vfp.jar.disabled", "vfpb.jar.disabled", "furniture.jar", "sodium.jar"), files());
         switchTo(Edition.BEDROCK);
         assertEquals(Set.of("vfp.jar", "vfpb.jar", "furniture.jar.disabled", "sodium.jar"), files());
         switchTo(Edition.JAVA);
-        assertEquals(Set.of("vfp.jar.disabled", "vfpb.jar.disabled", "furniture.jar", "sodium.jar"), files());
+        assertEquals(Set.of("vfp.jar", "vfpb.jar", "furniture.jar", "sodium.jar"), files());
+    }
+
+    @Test
+    void theBedrockModThatOlderVersionsTurnedOffComesBack() throws IOException {
+        mod("vfp.jar.disabled", "viafabricplus");
+        settings.turnedOff.add("viafabricplus");
+        switchTo(Edition.JAVA);
+        assertEquals(Set.of("vfp.jar"), files());
+        settings.rules.put("viafabricplus", Rule.BEDROCK);
+        switchTo(Edition.JAVA);
+        assertEquals(Set.of("vfp.jar.disabled"), files());
     }
 
     @Test

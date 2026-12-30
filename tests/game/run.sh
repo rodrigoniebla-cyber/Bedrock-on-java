@@ -1,6 +1,8 @@
 #!/bin/bash
-# run.sh <work folder> <edition-switch jar> <Minecraft version>: installs the jar like a player would, joins the Bedrock server from the
-# same-network list, then checks crafting, the chest and movement under uneven lag. Ends with PASS or FAIL. Look at the pictures too.
+# run.sh <work folder> <edition-switch jar> <Minecraft version>: installs the jar like a player would and joins a Java server.
+# Then, without a restart, it switches to Bedrock, joins the Bedrock server from the same-network list, checks crafting, the chest and
+# movement under uneven lag, and switches back to the Java server. Ends with PASS or FAIL. Look at the pictures too.
+# EXTRA_MODS="a.jar b.jar" adds more mods, and RULES='"some_mod":"BOTH"' sets when they are on.
 HERE=$(cd "$(dirname "$0")" && pwd); W=$(cd "$1" && pwd); JAR=$(realpath "$2"); V=$3; cd "$W"; export DISPLAY=:77 XDG_RUNTIME_DIR="$W/xdg"; mkdir -p -m 700 xdg
 J=$(ls -d /usr/lib/jvm/java-25-openjdk-*/bin | head -1); P=(); FAILED=0; exec </dev/null
 stop() { [ -n "$G" ] && kill "$G" 2>/dev/null; for i in $(seq 30); do kill -0 "$G" 2>/dev/null || break; sleep .5; done; sleep 1; }
@@ -17,14 +19,22 @@ has() { L=$(wc -l < bds.log); srv "testfor @a[hasitem={item=$1,quantity=$2}]"; s
 export LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1
 Xvfb :77 -screen 0 1280x720x24 >/dev/null 2>&1 & P+=($!); sleep 1; openbox >/dev/null 2>&1 & P+=($!)
 rm -f bds/in; mkfifo bds/in; exec 3<>bds/in; (cd bds; LD_LIBRARY_PATH=. exec ./bedrock_server < in > ../bds.log 2>&1) & P+=($!)
-rm -rf run/mods run/config; mkdir -p run/mods run/config; cp "$JAR" run/mods/
-echo '{"edition":"BEDROCK","rules":{},"contentMods":[],"turnedOff":[],"autoUpdate":false,"unproven":{},"unprovenVersions":{},"rejected":[]}' > run/config/edition-switch.json
+rm -rf java; mkdir -p java; echo eula=true > java/eula.txt; printf 'online-mode=false\nwhite-list=false\ndifficulty=peaceful\ngamemode=creative\nforce-gamemode=true\nlevel-type=minecraft\\:flat\nview-distance=4\nspawn-protection=0\nenforce-secure-profile=false\n' > java/server.properties
+(cd java; exec $J/java -Xmx1G -jar "../server-$V.jar" nogui > ../java.log 2>&1) & P+=($!)
+rm -rf run/mods run/config; mkdir -p run/mods run/config; cp "$JAR" run/mods/; [ -n "$EXTRA_MODS" ] && cp $EXTRA_MODS run/mods/
+echo '{"edition":"JAVA","rules":{'"$RULES"'},"contentMods":[],"turnedOff":[],"autoUpdate":false,"unproven":{},"unprovenVersions":{},"rejected":[]}' > run/config/edition-switch.json
 start; import -window root home.png; stop; check "the Bedrock mod was installed" "$(ls run/mods | grep -c '^viafabricplus-.*jar$')" 1
 rm -rf meter; mkdir -p meter/vb; unzip -qo run/mods/viafabricplus-*.jar 'META-INF/jars/*' -d meter/vb
 cp -r "$HERE"/meter/*.json meter/; mkdir meter/out; cp meter/*.json meter/out/
 $J/javac -proc:none -nowarn -d meter/out -cp "$(cat "cp-$V.txt"):$(ls meter/vb/META-INF/jars/*.jar | tr '\n' ':')" $(find "$HERE/meter/src" -name '*.java') 2>meter/javac.log || { cat meter/javac.log; exit 1; }
 $J/jar cf run/mods/meter.jar -C meter/out .
-start; clk 640 337; clk 640 361 1 7; import -window root list.png; clk 460 110; clk 637 665 1 3
+edition() { kill -0 $G 2>/dev/null && grep -oE '"edition": *"[A-Z]+' run/config/edition-switch.json | grep -oE '[A-Z]+$' || echo closed; }
+joinJava() { N=$(grep -c "Tester joined the game" java.log); clk 640 337 1 1.5; clk 637 612 1 1.5; xdotool key ctrl+a; xdotool type --delay 30 localhost; sleep .5; xdotool key Return
+  for i in $(seq 20); do [ $(grep -c "Tester joined the game" java.log) -gt $N ] && break; sleep 1; done; sleep 4; import -window root "$1"; check "joined the Java server" $(( $(grep -c "Tester joined the game" java.log) - N )) 1; }
+leave() { xdotool key Escape; sleep 1; clk 640 401 1 3; xdotool key Escape; sleep 1.5; }
+for i in $(seq 60); do grep -q "Done (" java.log && break; sleep 1; done
+start; joinJava java1.png; leave; clk 740 241 1 2; import -window root switched.png; check "switched to Bedrock without a restart" "$(edition)" BEDROCK
+clk 640 337; clk 640 361 1 7; import -window root list.png; clk 460 110; clk 637 665 1 3
 for i in $(seq 25); do grep -q "Player Spawned" bds.log && break; sleep 1; done; sleep 3; import -window root joined.png
 grep -q "Player Spawned" bds.log || { echo "WRONG couldn't join, see list.png and joined.png"; exit 1; }; echo "ok    joined"
 srv "clear Tester"; srv "setblock 2 101 3 air"; srv "setblock 2 101 3 chest"; srv "give Tester oak_log 8"; srv "tp Tester 0.5 101 1.2 0 25"; sleep 1.5
@@ -36,4 +46,5 @@ b 3; sleep 1.2; xdotool keydown shift; clk 494 234; clk 530 234; xdotool keyup s
 srv "tp Tester 10.5 101 -49 0 0"; sleep 2; L=$(wc -l < client.log); xdotool keydown Control_L keydown w keydown space; sleep 9; xdotool keyup space keyup w keyup Control_L; sleep 1.5
 tail -n +$L client.log | grep METER > move.txt; check "times pulled back while moving" "$(grep -c pull move.txt)" 0
 Z=$(grep ' at ' move.txt | tail -1 | grep -oE '[-0-9.E]+\)$' | tr -d ')'); check "actually moved" "$(python3 -I -c "print(float('${Z:--49}') > -30)")" True
+leave; clk 536 241 1 2; check "switched back to Java without a restart" "$(edition)" JAVA; joinJava java2.png
 [ $FAILED = 0 ] && echo "PASS $V" || { echo "FAIL $V"; exit 1; }
