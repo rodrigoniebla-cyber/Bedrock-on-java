@@ -1,0 +1,83 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+    maven { url = 'https://repo.viaversion.com' }
+    maven { url = 'https://maven.lenni0451.net/everything' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+// Unpacks the libraries nested inside the ViaFabricPlus jars, so the code is compiled
+// against exactly the versions players will have installed.
+configurations { bedrockMods }
+
+def nestedLibs = tasks.register('nestedLibs', Sync) {
+    from(provider { configurations.bedrockMods.collect { zipTree(it) } }) {
+        include 'META-INF/jars/*.jar'
+        exclude '**/fabric-*'
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('nested-libs')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+
+    // Bundled, so that translations load even when no other mod is installed.
+    ['fabric-api-base', 'fabric-resource-loader-v1'].each {
+        implementation include(fabricApi.module(it, fabric_api_version))
+    }
+
+    bedrockMods("maven.modrinth:viafabricplus:${vfp_version}") { transitive = false }
+    bedrockMods("maven.modrinth:viafabricplus-bedrock:${vfp_bedrock_version}") { transitive = false }
+    compileOnly files(configurations.bedrockMods)
+    compileOnly files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
+    testImplementation files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
+
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+test { useJUnitPlatform() }
+
+// The Bedrock mods travel inside the jar as plain files. As regular nested mods they would always be on.
+def bundledIndex = tasks.register('bundledIndex') {
+    def file = layout.buildDirectory.file('bundled/index.json')
+    def json = groovy.json.JsonOutput.toJson(['viafabricplus': vfp_version, 'viafabricplus-bedrock': vfp_bedrock_version])
+    inputs.property 'json', json
+    outputs.file file
+    doLast { file.get().asFile.text = json }
+}
+
+jar {
+    from('LICENSE')
+    into('edition_switch_bundled') {
+        from bundledIndex
+        from(configurations.bedrockMods) {
+            rename { it.startsWith('viafabricplus-bedrock') ? 'viafabricplus-bedrock.jar' : 'viafabricplus.jar' }
+        }
+    }
+}

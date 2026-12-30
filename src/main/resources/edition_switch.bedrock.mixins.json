@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.editionswitch.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["NetherNetDiscoveryMixin", "NativeVersionMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
