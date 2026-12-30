@@ -26,7 +26,6 @@ import java.util.TreeSet;
 public final class Modrinth {
     private static final String DOWNLOADS = "cdn.modrinth.com";
     private final String api;
-    private final String gameVersion;
     private final String userAgent;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
@@ -37,15 +36,9 @@ public final class Modrinth {
     public record Project(String id, String title, String author, String description, long downloads, Set<String> categories) {
     }
 
-    public Modrinth(String api, String gameVersion, String userAgent) {
+    public Modrinth(String api, String userAgent) {
         this.api = api;
-        this.gameVersion = gameVersion;
         this.userAgent = userAgent;
-    }
-
-    /** The newest full release of a mod for a game version. */
-    public Optional<Release> latest(String project, String gameVersion) throws IOException, InterruptedException {
-        return latest(project, "fabric", List.of(gameVersion), false);
     }
 
     /**
@@ -123,16 +116,6 @@ public final class Modrinth {
         json.getAsJsonArray("categories").forEach(category -> categories.add(category.getAsString()));
         return new Project(id, json.get("title").getAsString(), author, json.get("description").getAsString(),
             json.get("downloads").getAsLong(), categories);
-    }
-
-    /** The newest release of whichever project a file belongs to. Empty if the file isn't on Modrinth. */
-    public Optional<Release> latestFor(String sha512) throws IOException, InterruptedException {
-        JsonObject body = new JsonObject();
-        body.add("loaders", array(List.of("fabric")));
-        body.add("game_versions", array(List.of(gameVersion)));
-        JsonElement version = request(HttpRequest.newBuilder(URI.create(api + "/version_file/" + sha512 + "/update?algorithm=sha512"))
-            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString())));
-        return version == null || !isRelease(version.getAsJsonObject()) ? Optional.empty() : Optional.of(release(version.getAsJsonObject()));
     }
 
     public InputStream download(Release release) throws IOException, InterruptedException {

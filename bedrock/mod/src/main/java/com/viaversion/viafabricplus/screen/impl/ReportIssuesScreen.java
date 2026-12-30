@@ -42,11 +42,11 @@ public final class ReportIssuesScreen extends VFPPopup {
         super(Component.translatable("screen.viafabricplus.report_issues"), Button.BIG_WIDTH + 2 * BUTTON_MARGIN, 4 * (Button.DEFAULT_HEIGHT + BUTTON_MARGIN) + BUTTON_MARGIN);
 
         actions.put("report.viafabricplus.bug_report", () -> {
-            Blaze3D.openUri(URI.create("https://github.com/Peaks2000/ViaFabricPlusPeaks/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml"));
+            Blaze3D.openUri(URI.create("https://github.com/rodrigoniebla-cyber/Bedrock-on-java/issues/new"));
             showToast(Component.translatable("report.viafabricplus.bug_report.response"));
         });
         actions.put("report.viafabricplus.feature_request", () -> {
-            Blaze3D.openUri(URI.create("https://github.com/Peaks2000/ViaFabricPlusPeaks/issues/new?assignees=&labels=enhancement&projects=&template=feature_request.yml"));
+            Blaze3D.openUri(URI.create("https://github.com/rodrigoniebla-cyber/Bedrock-on-java/issues/new"));
             showToast(Component.translatable("report.viafabricplus.feature_request.response"));
         });
         actions.put("report.viafabricplus.create_via_dump", () -> DumpUtil.postDump(minecraft.getUser().getProfileId()).whenComplete((s, throwable) -> {

@@ -8,9 +8,5 @@ dependencies {
     api(libs.viabackwards.common)
     api(libs.viaaprilfools.common)
     // ViaLegacyPeaks handles translation for 1.7.10 and older servers.
-    api("net.raphimc:ViaLegacy") {
-        version {
-            branch = property("vialegacy_branch") as String
-        }
-    }
+    api("net.raphimc:ViaLegacy")
 }

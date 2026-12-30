@@ -65,7 +65,7 @@ import org.jspecify.annotations.NonNull;
  */
 public class VFPScreen extends Screen {
 
-    private static final String MOD_URL = "https://github.com/Peaks2000/ViaFabricPlusPeaks";
+    private static final String MOD_URL = "https://github.com/rodrigoniebla-cyber/Bedrock-on-java";
 
     private final boolean backButton;
     public Screen prevScreen;

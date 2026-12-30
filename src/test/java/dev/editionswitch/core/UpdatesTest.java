@@ -176,13 +176,12 @@ class UpdatesTest {
         });
         server.start();
         try {
-            Modrinth modrinth = new Modrinth("http://127.0.0.1:" + server.getAddress().getPort(), "26.4.1", "test");
-            Modrinth.Release release = modrinth.latest("p", "26.4.1").orElseThrow();
+            Modrinth modrinth = new Modrinth("http://127.0.0.1:" + server.getAddress().getPort(), "test");
+            Modrinth.Release release = modrinth.latest("p", "fabric", List.of("26.4.1"), false).orElseThrow();
             assertEquals("2", release.version());
             assertEquals(List.of("lib"), release.requires());
             assertEquals("2", modrinth.latest("p", "fabric", List.of("26.4.1"), true).orElseThrow().version(), "a full release goes first");
-            assertTrue(modrinth.latestFor("unknown").isEmpty());
-            assertThrows(IOException.class, () -> new Modrinth("https://api.modrinth.com/v2", "26.4.1", "test").download(release));
+            assertThrows(IOException.class, () -> new Modrinth("https://api.modrinth.com/v2", "test").download(release));
         } finally {
             server.stop(0);
         }
@@ -232,16 +231,6 @@ class UpdatesTest {
     }
 
     @Test
-    void bedrockModsForTheNextVersionAreAcceptedOn26_4() throws IOException {
-        updates = new Updates(game.resolve("data"), mods, "26.4");
-        assertTrue(add(VFP, "5.2.2", "\"minecraft\":\"26.4.1\""));
-        assertTrue(add("other", "1.0.0", "\"minecraft\":\"26.4.1\""));
-        for (ModJar mod : updates.waiting()) {
-            assertEquals(mod.id().equals(VFP) ? List.of("26.4.1", "26.4") : List.of("26.4.1"), mod.requires().get("minecraft"));
-        }
-    }
-
-    @Test
     void packsCantLeaveTheirFolderOrReplaceAFile() throws Exception {
         byte[] pack = {1, 2, 3};
         Path packs = game.resolve("resourcepacks");
@@ -265,22 +254,45 @@ class UpdatesTest {
 
     @Test
     void theForkReplacesBothOldBedrockModsAndCanBeUndone() throws IOException {
+        String old = "6.12.21-modrinth.1";
         for (Edition edition : Edition.values()) {
             String off = edition == Edition.JAVA ? ".disabled" : "";
-            Files.write(mods.resolve("vfp.jar" + off), jar(VFP, "5.2.2", ""));
+            Files.write(mods.resolve("vfp.jar" + off), jar(VFP, old, ""));
             Files.write(mods.resolve("addon.jar" + off), jar(ADDON, "1.3.0", "\"viafabricplus\":\">=5.2.1\""));
             settings.turnedOff.addAll(Set.of(VFP, ADDON));
             settings.rejected.clear();
-            String fork = jarText(VFP, "6.12.21-modrinth.1", "").replace("\"depends\"", "\"provides\":[\"viafabricpluspeaks\"],\"depends\"");
-            updates.add(VFP, "peaks.jar", new ByteArrayInputStream(jar(fork)), null, mod -> false, any -> "5.2.2");
+            String fork = jarText(VFP, "2026.12.30", "").replace("\"depends\"", "\"provides\":[\"viafabricpluspeaks\"],\"depends\"");
+            updates.add(VFP, "peaks.jar", new ByteArrayInputStream(jar(fork)), null, mod -> false, any -> old);
             close(edition);
             assertEquals(Set.of("peaks.jar" + off), files());
             undo(VFP);
             assertEquals(Set.of("vfp.jar" + off, "addon.jar" + off), files());
-            assertTrue(settings.isRejected(VFP, "6.12.21"));
-            assertFalse(settings.isRejected(VFP, "6.12.2"));
+            assertTrue(settings.isRejected(VFP, "2026.12.30"));
             Files.delete(mods.resolve("vfp.jar" + off));
             Files.delete(mods.resolve("addon.jar" + off));
+        }
+    }
+
+    @Test
+    void ownUpdatesComeFromTheReleaseFolder() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String[] file = {"edition-switch-9.jar"};
+        server.createContext("/d/latest.json", exchange -> {
+            byte[] body = ("{\"version\":\"9.0.0\",\"minecraft\":[\"26.4\"],\"file\":\"" + file[0] + "\",\"sha512\":\"ab\"}").getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            OwnReleases releases = new OwnReleases("http://127.0.0.1:" + server.getAddress().getPort() + "/d/", "test");
+            assertEquals("9.0.0", releases.latest("26.4").orElseThrow().version());
+            assertTrue(releases.latest("26.5").isEmpty());
+            assertThrows(IOException.class, () -> releases.download(releases.latest("26.4").orElseThrow()), "the jar isn't there");
+            file[0] = "../../other/repo.jar";
+            assertThrows(IOException.class, () -> releases.latest("26.4"));
+        } finally {
+            server.stop(0);
         }
     }
 }

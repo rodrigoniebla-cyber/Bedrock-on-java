@@ -32,7 +32,7 @@ import net.fabricmc.loader.api.metadata.version.VersionPredicate;
  * because of a missing requirement. The replaced file is kept until the new one has reached the home screen.
  */
 public final class Updates {
-    /** What the fork that is used now calls itself, next to the id it took over. */
+    /** Provided by our Bedrock mod and by ViaFabricPlusPeaks, which it is based on. */
     private static final String PEAKS = "viafabricpluspeaks";
     /** Was used up to version 1.2.0 of this mod. */
     private static final String ADDON = "viafabricplus-bedrock";
@@ -109,9 +109,6 @@ public final class Updates {
             String installed = installedVersion.apply(mod.id());
             if (rejected.test(mod) || installed != null && !isNewer(mod.version(), installed)) {
                 return null;
-            }
-            if (Planner.BEDROCK_MODS.contains(mod.id()) && !accepts(mod.requires().getOrDefault("minecraft", List.of("*")), gameVersion)) {
-                GameVersions.allow(part, gameVersion);
             }
             for (ModJar other : waiting()) {
                 if (other.id().equals(mod.id())) {
@@ -342,11 +339,6 @@ public final class Updates {
                 }
             }
         }
-    }
-
-    /** Whether a mod's version is the one listed on Modrinth. Some files add "-modrinth.1" to it. */
-    public static boolean isVersion(String version, String listed) {
-        return version.equals(listed) || version.startsWith(listed + "-modrinth.");
     }
 
     public static boolean isNewer(String version, String than) {

@@ -61,7 +61,9 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
     public static final AttributeKey<Connection> MINECRAFT_CONNECTION_ATTRIBUTE_KEY = AttributeKey.newInstance("viafabricplus-minecraft-connection");
     public static final AttributeKey<ProtocolVersion> TARGET_VERSION_ATTRIBUTE_KEY = AttributeKey.newInstance("viafabricplus-target-version");
 
-    public static final ProtocolVersion NATIVE_VERSION = ProtocolVersion.v26_4_1;
+    // Edition Switch: the same jar also runs on 26.4.
+    public static final ProtocolVersion NATIVE_VERSION = SharedConstants.getProtocolVersion() == ProtocolVersion.v26_4.getOriginalVersion()
+        ? ProtocolVersion.v26_4 : ProtocolVersion.v26_4_1;
 
     private final List<BiConsumer<ProtocolVersion, ProtocolVersion>> changeVersionListeners = new ArrayList<>();
 

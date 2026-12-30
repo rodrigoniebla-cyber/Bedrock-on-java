@@ -1,3 +1,9 @@
+## 1.4.0
+
+- Our own Bedrock mod, based on ViaFabricPlusPeaks. It replaces the one from before by itself
+- Runs on Minecraft 26.4 without adjustments
+- Updates now come from this project's GitHub repository
+
 ## 1.3.0
 
 - The inventory, crafting tables, chests, furnaces and other blocks with a screen now work in Bedrock worlds

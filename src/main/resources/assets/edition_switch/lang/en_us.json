@@ -55,5 +55,5 @@
   "edition_switch.browse.incompatible": "%s doesn't work with the mods or versions you have, so it wasn't added.",
   "edition_switch.browse.install_failed": "Couldn't download %s. Try again.",
   "edition_switch.missing.title": "The Bedrock mod is turned off",
-  "edition_switch.missing.message": "Turn on ViaFabricPlusPeaks in your launcher, or delete it from your mods folder so Edition Switch can add it again. Then start Minecraft again."
+  "edition_switch.missing.message": "Turn on Edition Switch Bedrock in your launcher, or delete it from your mods folder so Edition Switch can add it again. Then start Minecraft again."
 }

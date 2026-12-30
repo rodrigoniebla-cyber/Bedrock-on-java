@@ -3,3 +3,6 @@ build/
 run/
 release/
 logs/
+
+# Written by the tests
+bedrock/mod/config/

@@ -5,9 +5,9 @@ plugins {
     id("extra.unlock_build_errors")
 }
 
-// Comment during Minecraft updates to update data diff files
+// UpdateTaskTest is a tool that writes data files during Minecraft updates.
 tasks.test {
-    enabled = false
+    exclude("**/UpdateTaskTest*")
 }
 
 dependencies {
@@ -28,22 +28,14 @@ dependencies {
     jarInJar(libs.reflect)
     jarInJar(libs.classic4j)
 
-    // ViaBedrockPeaks handles Bedrock packet translation and mappings.
-    // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
+    // Bedrock packet translation and mappings, built from ../translator.
     jarInJar("net.raphimc:ViaBedrock") {
-        version {
-            branch = "release/6.12.21"
-        }
         exclude(group = "com.mojang", module = "brigadier")
         exclude(group = "at.yawk.lz4", module = "lz4-java")
         exclude(group = "io.netty")
     }
     // Source dependencies of the API are not nested transitively, so bundle ViaLegacyPeaks explicitly.
-    jarInJar("net.raphimc:ViaLegacy") {
-        version {
-            branch = property("vialegacy_branch") as String
-        }
-    }
+    jarInJar("net.raphimc:ViaLegacy")
     jarInJar("net.raphimc:MinecraftAuth:5.0.1") {
         exclude(group = "com.google.code.gson", module = "gson")
     }

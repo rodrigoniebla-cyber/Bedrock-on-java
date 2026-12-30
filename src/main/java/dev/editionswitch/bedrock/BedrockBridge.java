@@ -12,13 +12,13 @@ import net.minecraft.client.gui.screens.Screen;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
 import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 
-/** Every call into ViaFabricPlusPeaks. Only use this class when {@code EditionSwitch.bedrockLoaded()} is true. */
+/** Every call into our Bedrock mod. Only use this class when {@code EditionSwitch.bedrockLoaded()} is true. */
 public final class BedrockBridge {
     private BedrockBridge() {
     }
 
     /**
-     * Uses everything this class needs once, so that a version of ViaFabricPlusPeaks that changed too much is noticed
+     * Uses everything this class needs once, so that a version of it that changed too much is noticed
      * at the home screen, where the update can still be undone.
      */
     public static void check() {
@@ -57,7 +57,7 @@ public final class BedrockBridge {
         signInSetting().getValue().run();
     }
 
-    /** ViaFabricPlusPeaks only offers its sign-in as a button on its settings screen, where it comes first. */
+    /** Our Bedrock mod only offers its sign-in as a button on its settings screen, where it comes first. */
     private static ButtonSetting signInSetting() {
         return BedrockSettings.INSTANCE.settings().stream().filter(ButtonSetting.class::isInstance).map(ButtonSetting.class::cast)
             .findFirst().orElseThrow();

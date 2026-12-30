@@ -29,13 +29,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "viafabricplus"
 
-sourceControl {
-    gitRepository(uri("https://github.com/Peaks2000/ViaBedrockPeaks.git")) {
-        producesModule("net.raphimc:ViaBedrock")
-    }
-    gitRepository(uri("https://github.com/Peaks2000/ViaLegacyPeaks.git")) {
-        producesModule("net.raphimc:ViaLegacy")
-    }
-}
+// Our own copies of ViaBedrockPeaks and ViaLegacyPeaks.
+includeBuild("../translator")
+includeBuild("../legacy")
 
 include("viafabricplus-api")

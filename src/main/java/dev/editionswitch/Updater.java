@@ -3,33 +3,30 @@ package dev.editionswitch;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.editionswitch.core.GameVersions;
 import dev.editionswitch.core.ModJar;
 import dev.editionswitch.core.Modrinth;
+import dev.editionswitch.core.OwnReleases;
 import dev.editionswitch.core.Planner;
 import dev.editionswitch.core.Settings;
 import dev.editionswitch.core.Updates;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Gets the Bedrock mod out of this mod's own jar, and new versions of both from Modrinth. */
+/** Gets the Bedrock mod out of this mod's own jar, and new versions of this mod, which bring a new Bedrock mod along, from GitHub. */
 final class Updater {
-    /** Can point at a local server for testing. */
+    /** These can point at a local server for testing. */
     private static final String API = System.getProperty("editionswitch.api", "https://api.modrinth.com/v2");
-    private static final Map<String, String> PROJECTS = new LinkedHashMap<>();
+    private static final String RELEASES = System.getProperty("editionswitch.releases",
+        "https://raw.githubusercontent.com/rodrigoniebla-cyber/Bedrock-on-java/main/download/");
+    private static final String USER_AGENT = "edition-switch/" + version(Planner.OWN_ID);
 
-    static {
-        // ViaFabricPlusPeaks, a fork that keeps the id of the original.
-        PROJECTS.put("viafabricplus", "SVPtuKbr");
-    }
-
-    static final Modrinth MODRINTH = new Modrinth(API, version("minecraft"), "edition-switch/" + version(Planner.OWN_ID));
+    static final Modrinth MODRINTH = new Modrinth(API, USER_AGENT);
+    private static final OwnReleases OWN = new OwnReleases(RELEASES, USER_AGENT);
 
     private final Updates updates;
 
@@ -58,30 +55,10 @@ final class Updater {
         }
     }
 
-    /** Downloads what is new. A problem with one mod doesn't keep the others from updating. */
-    void download(List<ModJar> mods, Settings settings) throws InterruptedException {
-        for (Map.Entry<String, String> project : PROJECTS.entrySet()) {
-            if (wanted(project.getKey(), mods, settings)) {
-                try {
-                    download(project.getKey(), MODRINTH.latest(project.getValue(), GameVersions.forBedrockMods(version("minecraft"))), mods, settings);
-                } catch (IOException | RuntimeException e) {
-                    EditionSwitch.LOGGER.warn("Couldn't check {} for updates: {}", project.getKey(), e.toString());
-                }
-            }
-        }
-        for (ModJar own : mods) {
-            if (own.id().equals(Planner.OWN_ID) && own.enabled()) {
-                try {
-                    download(own.id(), MODRINTH.latestFor(Updates.sha512(own.file())), mods, settings);
-                } catch (IOException | RuntimeException e) {
-                    EditionSwitch.LOGGER.warn("Couldn't check {} for updates: {}", own.id(), e.toString());
-                }
-            }
-        }
-    }
-
-    private void download(String id, Optional<Modrinth.Release> latest, List<ModJar> mods, Settings settings)
-            throws IOException, InterruptedException {
+    /** Downloads a newer version of this mod, if there is one. */
+    void download(List<ModJar> mods, Settings settings) throws IOException, InterruptedException {
+        String id = Planner.OWN_ID;
+        Optional<Modrinth.Release> latest = OWN.latest(version("minecraft"));
         if (latest.isEmpty()) {
             return;
         }
@@ -90,7 +67,7 @@ final class Updater {
             || has(id, release.version(), updates.waiting(), settings)) {
             return;
         }
-        try (InputStream content = MODRINTH.download(release)) {
+        try (InputStream content = OWN.download(release)) {
             if (updates.add(id, release.fileName(), content, release.sha512(),
                 mod -> settings.isRejected(mod.id(), mod.version()), any -> installedVersion(any, mods, settings)) != null) {
                 EditionSwitch.LOGGER.info("Downloaded {} {}", id, release.version());
@@ -106,7 +83,7 @@ final class Updater {
     /** Whether the version, or a newer one, is there. */
     private static boolean has(String id, String version, List<ModJar> mods, Settings settings) {
         return mods.stream().anyMatch(mod -> mod.id().equals(id) && (mod.enabled() || settings.turnedOff.contains(id))
-            && (Updates.isVersion(mod.version(), version) || Updates.isNewer(mod.version(), version)));
+            && (mod.version().equals(version) || Updates.isNewer(mod.version(), version)));
     }
 
     static String installedVersion(String id, List<ModJar> mods, Settings settings) {

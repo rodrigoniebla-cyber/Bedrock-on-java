@@ -33,7 +33,7 @@ public final class Settings {
     public Set<String> rejected = new TreeSet<>();
 
     public boolean isRejected(String id, String version) {
-        return rejected.stream().anyMatch(entry -> entry.startsWith(id + " ") && Updates.isVersion(entry.substring(id.length() + 1), version));
+        return rejected.contains(id + " " + version);
     }
 
     public static Settings load(Path file) throws IOException {

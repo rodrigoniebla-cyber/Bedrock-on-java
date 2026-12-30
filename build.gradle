@@ -5,17 +5,24 @@ plugins {
 repositories {
     maven { url = 'https://repo.viaversion.com' }
     maven { url = 'https://maven.lenni0451.net/everything' }
-    exclusiveContent {
-        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
-        filter { includeGroup 'maven.modrinth' }
-    }
 }
 
-// Unpacks the libraries nested inside the ViaFabricPlus jars, so the code is compiled
+// The Bedrock mod has its own build in bedrock/mod, which also builds bedrock/translator and bedrock/legacy.
+def bedrockVersion = file('bedrock/mod/gradle.properties').readLines().find { it.startsWith('project_version=') }.split('=')[1]
+def bedrockJar = file("bedrock/mod/build/libs/edition-switch-bedrock-${bedrockVersion}.jar")
+def buildBedrock = tasks.register('buildBedrock', Exec) {
+    workingDir 'bedrock/mod'
+    commandLine new File(gradle.gradleHomeDir, 'bin/gradle').path, 'build', '--console=plain'
+    inputs.files(fileTree('bedrock') { exclude '**/build/**', '**/.gradle/**', '**/run/**', '**/bin/**' })
+    outputs.file bedrockJar
+}
+
+// Unpacks the libraries nested inside the Bedrock mod, so the code is compiled
 // against exactly the versions players will have installed.
 configurations { bedrockMods }
 
 def nestedLibs = tasks.register('nestedLibs', Sync) {
+    dependsOn buildBedrock
     from(provider { configurations.bedrockMods.collect { zipTree(it) } }) {
         include 'META-INF/jars/*.jar'
         exclude '**/fabric-*'
@@ -35,7 +42,7 @@ dependencies {
         implementation include(fabricApi.module(it, fabric_api_version))
     }
 
-    bedrockMods("maven.modrinth:viafabricpluspeaks:${peaks_version}") { transitive = false }
+    bedrockMods files(bedrockJar) { builtBy buildBedrock }
     compileOnly files(configurations.bedrockMods)
     compileOnly files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
     testImplementation files(fileTree(layout.buildDirectory.dir('nested-libs')) { builtBy nestedLibs })
@@ -65,7 +72,7 @@ test { useJUnitPlatform() }
 // The Bedrock mod travels inside the jar as a plain file. As a regular nested mod it would always be on.
 def bundledIndex = tasks.register('bundledIndex') {
     def file = layout.buildDirectory.file('bundled/index.json')
-    def json = groovy.json.JsonOutput.toJson(['viafabricplus': peaks_version])
+    def json = groovy.json.JsonOutput.toJson(['viafabricplus': bedrockVersion])
     inputs.property 'json', json
     outputs.file file
     doLast { file.get().asFile.text = json }
@@ -78,5 +85,23 @@ jar {
         from(configurations.bedrockMods) {
             rename { 'viafabricplus.jar' }
         }
+    }
+}
+
+// Puts the finished jar where players' games look for updates. Goes live when it is pushed to the main branch.
+tasks.register('release') {
+    dependsOn build
+    def built = jar.archiveFile
+    def folder = file('download')
+    def name = "edition-switch-${version}.jar"
+    def number = version.toString()
+    doLast {
+        folder.mkdirs()
+        folder.listFiles().findAll { it.name.endsWith('.jar') }.each { it.delete() }
+        def target = new File(folder, name)
+        target.bytes = built.get().asFile.bytes
+        def sha512 = java.security.MessageDigest.getInstance('SHA-512').digest(target.bytes).encodeHex().toString()
+        new File(folder, 'latest.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(
+            [version: number, minecraft: ['26.4', '26.4.1'], file: name, sha512: sha512])) + '\n'
     }
 }

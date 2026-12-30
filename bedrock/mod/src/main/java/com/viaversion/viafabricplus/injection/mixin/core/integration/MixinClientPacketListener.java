@@ -104,7 +104,7 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
         return Component.empty()
             .append(Component.literal(ViaFabricPlusImpl.DISPLAY_NAME).withStyle(ChatFormatting.GREEN))
             .append(Component.literal(" v" + ViaFabricPlus.api().version()).withStyle(ChatFormatting.DARK_AQUA))
-            .append(Component.literal("\nhttps://github.com/Peaks2000/ViaFabricPlusPeaks").withStyle(ChatFormatting.GRAY));
+            .append(Component.literal("\nhttps://github.com/rodrigoniebla-cyber/Bedrock-on-java").withStyle(ChatFormatting.GRAY));
     }
 
     @Inject(method = "handleContainerContent", at = @At("HEAD"))

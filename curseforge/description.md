@@ -21,19 +21,19 @@ Press **+** to search for mods and texture packs, or to see ones similar to what
 
 ## What this mod downloads
 
-- **Updates:** at every launch it checks Modrinth for new releases of ViaFabricPlusPeaks and Edition Switch, and installs them when Minecraft closes. You can turn this off under **...**.
+- **Updates:** at every launch it looks for a new version in this project's GitHub repository, and installs it when Minecraft closes. You can turn this off under **...**.
 - **What you install:** mods and texture packs you pick under **+** come from Modrinth.
-- Every download is checked against Modrinth's checksum.
+- Every download is checked against a checksum.
 - Modrinth receives your search words, checksums of your mod files (and of your texture packs when you look at those), and your Minecraft version. No account details are sent.
 
 ## Good to know
 
 - Inventory, crafting, chests and furnaces work, but some other Bedrock features are missing.
-- The included ViaFabricPlusPeaks handles your Microsoft sign-in. It is a community project, not an official Microsoft app.
-- After a Bedrock update, joining can stop working until ViaFabricPlusPeaks is updated.
+- The included Bedrock mod handles your Microsoft sign-in. It is a community project, not an official Microsoft app.
+- After a Bedrock update, joining can stop working until this mod is updated.
 - Some servers may not accept a modified game.
 - This is not an official Minecraft product, and it isn't made or approved by Mojang or Microsoft.
 
 ## Credits
 
-The Bedrock connection is made by [ViaFabricPlusPeaks](https://github.com/Peaks2000/ViaFabricPlusPeaks), which is based on [ViaFabricPlus](https://github.com/ViaVersion/ViaFabricPlus) and [ViaBedrock](https://github.com/RaphiMC/ViaBedrock). It is included under the GPL-3.0 license, and all credit for it goes to its authors. On Minecraft 26.4 the version check of the included copy is widened, because there is no current release for it. Edition Switch is also licensed under GPL-3.0.
+The included Bedrock mod is our own version, based on [ViaFabricPlusPeaks](https://github.com/Peaks2000/ViaFabricPlusPeaks) by Peaks2000, [ViaFabricPlus](https://github.com/ViaVersion/ViaFabricPlus) by Florian Reuth and [ViaBedrock](https://github.com/RaphiMC/ViaBedrock) by RK_01. Thank you to them and everyone who contributed. Please report problems with this version to us, not to them. Everything is licensed under GPL-3.0, and the source is in the [GitHub repository](https://github.com/rodrigoniebla-cyber/Bedrock-on-java).

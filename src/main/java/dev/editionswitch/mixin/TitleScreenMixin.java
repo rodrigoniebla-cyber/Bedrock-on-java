@@ -34,7 +34,7 @@ abstract class TitleScreenMixin extends Screen {
                     // Closes the game, which puts the previous version back.
                     throw changed;
                 }
-                EditionSwitch.LOGGER.error("This version of ViaFabricPlusPeaks doesn't work with Edition Switch", changed);
+                EditionSwitch.LOGGER.error("This version of Edition Switch Bedrock doesn't work with Edition Switch", changed);
             }
         }
         EditionSwitch.started();
