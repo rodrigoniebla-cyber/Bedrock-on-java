@@ -28,7 +28,7 @@ Press **+** to search for mods and texture packs, or to see ones similar to what
 
 ## Good to know
 
-- Inventory, crafting, chests and furnaces work, but some other Bedrock features are missing.
+- Inventory, crafting, chests, furnaces, bundles and workstations work, but some other Bedrock features are missing.
 - The included Bedrock mod handles your Microsoft sign-in. It is a community project, not an official Microsoft app.
 - After a Bedrock update, joining can stop working until this mod is updated.
 - Some servers may not accept a modified game.

@@ -1,3 +1,11 @@
+## 1.6.0
+
+- The smithing table, stonecutter, grindstone, loom, cartography table, beacon, crafter and lectern work in Bedrock worlds
+- Mods that mine by themselves, such as Baritone, no longer get stuck on blocks that break almost instantly
+- Map mods such as Xaero's Minimap and World Map draw Bedrock worlds, and keep one map per Realm or friend's world
+- Closing a screen puts the item you were holding back in your inventory, along with anything left in the crafting grid
+- Bedrock's own biomes show a readable name
+
 ## 1.5.2
 
 - Bundles work in Bedrock worlds: put items in, take them out, and pick one with the mouse wheel, also in creative
