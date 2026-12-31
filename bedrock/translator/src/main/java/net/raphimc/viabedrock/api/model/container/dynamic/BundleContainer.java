@@ -17,19 +17,19 @@
  */
 package net.raphimc.viabedrock.api.model.container.dynamic;
 
-import com.viaversion.nbt.tag.IntTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.util.Pair;
 import net.raphimc.viabedrock.api.model.container.Container;
-import net.raphimc.viabedrock.protocol.BedrockProtocol;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerID;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerType;
-import net.raphimc.viabedrock.protocol.data.generated.bedrock.CustomItemTags;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
 import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
 import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class BundleContainer extends Container {
 
@@ -38,26 +38,6 @@ public class BundleContainer extends Container {
     public BundleContainer(final UserConnection user, final FullContainerName containerName) {
         super(user, (byte) ContainerID.CONTAINER_ID_REGISTRY.getValue(), ContainerType.NONE, null, null, 64);
         this.containerName = containerName;
-    }
-
-    @Override
-    public Item getJavaItem(final int slot) {
-        final Pair<Container, Integer> holdingContainer = this.findHoldingContainer();
-        if (holdingContainer == null) {
-            throw new IllegalStateException("Failed to find bundle in any container");
-        }
-
-        return holdingContainer.key().getJavaItem(holdingContainer.value());
-    }
-
-    @Override
-    public Item[] getJavaItems() {
-        final Pair<Container, Integer> holdingContainer = this.findHoldingContainer();
-        if (holdingContainer == null) {
-            throw new IllegalStateException("Failed to find bundle in any container");
-        }
-
-        return holdingContainer.key().getJavaItems();
     }
 
     @Override
@@ -76,27 +56,34 @@ public class BundleContainer extends Container {
     }
 
     @Override
-    public int javaSlot(final int slot) {
-        final Pair<Container, Integer> holdingContainer = this.findHoldingContainer();
-        if (holdingContainer == null) {
-            throw new IllegalStateException("Failed to find bundle in any container");
-        }
-
-        return holdingContainer.key().javaSlot(holdingContainer.value());
+    public FullContainerName getFullContainerName(final int slot) {
+        return this.containerName;
     }
 
-    @Override
-    public byte javaContainerId() {
+    /** @return the container which has the bundle in it or null if it is gone */
+    public Container holder() {
         final Pair<Container, Integer> holdingContainer = this.findHoldingContainer();
-        if (holdingContainer == null) {
-            throw new IllegalStateException("Failed to find bundle in any container");
-        }
+        return holdingContainer != null ? holdingContainer.key() : null;
+    }
 
-        return holdingContainer.key().javaContainerId();
+    public int holderSlot() {
+        final Pair<Container, Integer> holdingContainer = this.findHoldingContainer();
+        return holdingContainer != null ? holdingContainer.value() : -1;
+    }
+
+    /** The slots with items in Java's order: the newest one is the last on Bedrock and the first on Java. */
+    public List<Integer> usedSlots() {
+        final List<Integer> slots = new ArrayList<>();
+        for (int slot = this.size() - 1; slot >= 0; slot--) {
+            if (!this.getItem(slot).isEmpty()) {
+                slots.add(slot);
+            }
+        }
+        return slots;
     }
 
     public Item[] getJavaBundleItems() {
-        return super.getJavaItems();
+        return this.usedSlots().stream().map(this::getJavaItem).toArray(Item[]::new);
     }
 
     private Pair<Container, Integer> findHoldingContainer() {
@@ -140,21 +127,8 @@ public class BundleContainer extends Container {
         final BedrockItem[] items = container.getItems();
         for (int i = 0; i < items.length; i++) {
             final BedrockItem item = items[i];
-            if (item.isEmpty() || item.tag() == null) {
-                continue;
-            }
-
-            final String itemTag = BedrockProtocol.MAPPINGS.getBedrockCustomItemTags().get(itemRewriter.getItems().inverse().get(item.identifier()));
-            if (!CustomItemTags.BUNDLE.equals(itemTag)) {
-                continue;
-            }
-
-            final IntTag bundleIdTag = item.tag().getIntTag("bundle_id");
-            if (bundleIdTag == null || bundleIdTag.asInt() == 0) {
-                continue;
-            }
-
-            if (bundleIdTag.asInt() == this.containerName.dynamicId()) {
+            final Integer bundleId = itemRewriter.bundleId(item);
+            if (bundleId != null && bundleId.equals(this.containerName.dynamicId())) {
                 return i;
             }
         }

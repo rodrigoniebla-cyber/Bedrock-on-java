@@ -30,6 +30,7 @@ import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.libs.gson.JsonNull;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import net.raphimc.viabedrock.api.model.container.Container;
+import net.raphimc.viabedrock.api.model.container.dynamic.BundleContainer;
 import net.raphimc.viabedrock.api.model.entity.Entity;
 import net.raphimc.viabedrock.protocol.BedrockProtocol;
 import net.raphimc.viabedrock.protocol.ServerboundBedrockPackets;
@@ -128,6 +129,12 @@ public final class PacketFactory {
     }
 
     public static void sendJavaContainerSetContent(final UserConnection user, final Container container) {
+        if (container instanceof BundleContainer bundle) { // Java has the contents in the bundle itself
+            if (bundle.holder() != null) {
+                sendJavaContainerSetContent(user, bundle.holder());
+            }
+            return;
+        }
         final PacketWrapper containerSetContent = PacketWrapper.create(ClientboundPackets26_4.CONTAINER_SET_CONTENT, user);
         writeJavaContainerSetContent(containerSetContent, container);
         containerSetContent.send(BedrockProtocol.class);
@@ -140,6 +147,12 @@ public final class PacketFactory {
     }
 
     public static void sendJavaContainerSetSlot(final UserConnection user, final Container container, final int bedrockSlot) {
+        if (container instanceof BundleContainer bundle) {
+            if (bundle.holder() != null) {
+                sendJavaContainerSetSlot(user, bundle.holder(), bundle.holderSlot());
+            }
+            return;
+        }
         final PacketWrapper containerSetSlot = PacketWrapper.create(ClientboundPackets26_4.CONTAINER_SET_SLOT, user);
         containerSetSlot.write(Types.VAR_INT, (int) container.javaContainerId()); // container id
         containerSetSlot.write(Types.VAR_INT, 0); // revision

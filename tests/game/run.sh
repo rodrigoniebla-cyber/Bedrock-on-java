@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh <work folder> <edition-switch jar> <Minecraft version>: installs the jar like a player would and joins a Java server.
-# Then, without a restart, it switches to Bedrock, joins the Bedrock server from the same-network list, checks crafting, the chest and
+# Then, without a restart, it switches to Bedrock, joins the Bedrock server from the same-network list, checks crafting, the chest, a bundle and
 # movement under uneven lag, and switches back to the Java server. Ends with PASS or FAIL. Look at the pictures too.
 # EXTRA_MODS="a.jar b.jar" adds more mods, and RULES='"some_mod":"BOTH"' sets when they are on.
 HERE=$(cd "$(dirname "$0")" && pwd); W=$(cd "$1" && pwd); JAR=$(realpath "$2"); V=$3; cd "$W"; export DISPLAY=:77 XDG_RUNTIME_DIR="$W/xdg"; mkdir -p -m 700 xdg
@@ -43,6 +43,9 @@ xdotool key Escape; sleep .6; check "crafted 32 planks" "$(has oak_planks 32)" y
 srv "tp Tester 2.5 101 1.2 0 25"; sleep 1.2; b 3; sleep 1.2; xdotool keydown shift; clk 568 408; for x in 494 530 566 602 638 674 710 746 782; do clk $x 484; done; xdotool keyup shift
 import -window root chest.png; xdotool key Escape; sleep .6; check "stored them in the chest" "$(has oak_planks 0)" yes
 b 3; sleep 1.2; xdotool keydown shift; clk 494 234; clk 530 234; xdotool keyup shift; xdotool key Escape; sleep .6; check "took them back" "$(has oak_planks 32)" yes
+srv "clear Tester"; sleep .4; srv "give Tester diamond 5"; sleep .4; srv "give Tester bundle 1"; sleep .4; srv "give Tester dirt 3"; sleep .8; xdotool key e; sleep 1; for x in 496 532 568 532; do clk $x 494; done
+import -window root bundle.png; check "put items in the bundle" "$(has diamond 0)$(has dirt 0)$(has bundle 1)" yesyesyes; clk 532 494 3; clk 640 494; check "took the newest one out" "$(has diamond 0)$(has dirt 3)" yesyes
+clk 532 494 3; clk 676 494; check "took the other one out" "$(has diamond 5)" yes; xdotool key e; sleep .6
 srv "tp Tester 10.5 101 -49 0 0"; sleep 2; L=$(wc -l < client.log); xdotool keydown Control_L keydown w keydown space; sleep 9; xdotool keyup space keyup w keyup Control_L; sleep 1.5
 tail -n +$L client.log | grep METER > move.txt; check "times pulled back while moving" "$(grep -c pull move.txt)" 0
 Z=$(grep ' at ' move.txt | tail -1 | grep -oE '[-0-9.E]+\)$' | tr -d ')'); check "actually moved" "$(python3 -I -c "print(float('${Z:--49}') > -30)")" True

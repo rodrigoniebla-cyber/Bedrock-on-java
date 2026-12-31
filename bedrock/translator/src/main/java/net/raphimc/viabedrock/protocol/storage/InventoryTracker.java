@@ -84,6 +84,9 @@ public class InventoryTracker extends StoredObject {
     /** What the server sent for a container it hasn't opened yet. */
     private final EvictingQueue<ContainerData> earlyContainerData = EvictingQueue.create(8);
 
+    private int bundleSlot = -1;
+    private int bundleItem = -1;
+
     private Container currentContainer = null;
     private Container pendingCloseContainer = null;
     private IntObjectPair<Form> currentForm = null;
@@ -161,6 +164,26 @@ public class InventoryTracker extends StoredObject {
 
     public BundleContainer getDynamicContainer(final FullContainerName containerName) {
         return this.dynamicContainerRegistry.get(containerName);
+    }
+
+    /** The bundle in the item, also if the server didn't send its contents yet. */
+    public BundleContainer getBundle(final BedrockItem item) {
+        final Integer bundleId = this.user().get(ItemRewriter.class).bundleId(item);
+        if (bundleId == null) {
+            return null;
+        }
+        return this.dynamicContainerRegistry.computeIfAbsent(new FullContainerName(ContainerEnumName.DynamicContainer, bundleId),
+            containerName -> new BundleContainer(this.user(), containerName));
+    }
+
+    /** The item Java chose with the mouse wheel in the bundle in that slot. */
+    public void selectBundleItem(final int javaSlot, final int index) {
+        this.bundleSlot = javaSlot;
+        this.bundleItem = index;
+    }
+
+    public int selectedBundleItem(final int javaSlot) {
+        return this.bundleSlot == javaSlot ? this.bundleItem : -1;
     }
 
     public void removeDynamicContainer(final FullContainerName containerName) {

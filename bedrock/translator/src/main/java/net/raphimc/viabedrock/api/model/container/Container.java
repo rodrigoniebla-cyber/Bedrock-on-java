@@ -22,6 +22,7 @@ import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.libs.mcstructs.text.TextComponent;
 import net.raphimc.viabedrock.ViaBedrock;
+import net.raphimc.viabedrock.api.model.container.dynamic.BundleContainer;
 import net.raphimc.viabedrock.api.model.container.player.InventoryContainer;
 import net.raphimc.viabedrock.api.util.PacketFactory;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
@@ -45,6 +46,8 @@ import java.util.Set;
 import java.util.logging.Level;
 
 public abstract class Container {
+
+    private static final int BUNDLE_CAPACITY = 64;
 
     protected final UserConnection user;
     protected final byte containerId;
@@ -120,7 +123,10 @@ public abstract class Container {
                 return this.handleCrafting(button, action, inventoryTracker, snapshots, gridStart, gridWidth, requestId, 255, -1);
             }
             return switch (action) {
-                case PICKUP -> this.singleton(this.handlePickup(slot, button, inventoryTracker, snapshots, requestId));
+                case PICKUP -> {
+                    final List<InventoryStackRequest.Action> bundleActions = this.handleBundle(slot, button, inventoryTracker, snapshots, requestId);
+                    yield bundleActions != null ? bundleActions : this.singleton(this.handlePickup(slot, button, inventoryTracker, snapshots, requestId));
+                }
                 case PICKUP_ALL -> this.handlePickupAll(slot, button, inventoryTracker, snapshots, requestId);
                 case SWAP -> this.singleton(this.handleHotbarSwap(slot, button, inventoryTracker, snapshots, requestId));
                 case QUICK_MOVE -> this.handleQuickMove(slot, inventoryTracker, snapshots, requestId);
@@ -519,6 +525,108 @@ public abstract class Container {
                 remaining -= count;
             }
         }
+    }
+
+    /** @return null if the click doesn't move items into or out of a bundle */
+    private List<InventoryStackRequest.Action> handleBundle(final short javaSlot, final byte button, final InventoryTracker tracker,
+                                                            final Map<Container, BedrockItem[]> snapshots, final int requestId) {
+        final SlotRef clicked = this.resolveJavaSlot(javaSlot, tracker);
+        if (clicked == null) {
+            return null;
+        }
+        final SlotRef cursor = new SlotRef(tracker.getHudContainer(), 0);
+        final BedrockItem cursorItem = cursor.container().getItem(cursor.slot());
+        final BedrockItem clickedItem = clicked.container().getItem(clicked.slot());
+        if (button == 0 && !cursorItem.isEmpty() && !clickedItem.isEmpty()) {
+            final BundleContainer carried = tracker.getBundle(cursorItem);
+            if (carried != null) {
+                return this.putInBundle(carried, clicked, snapshots, requestId);
+            }
+            final BundleContainer target = tracker.getBundle(clickedItem);
+            return target != null ? this.putInBundle(target, cursor, snapshots, requestId) : null;
+        } else if (button == 1 && cursorItem.isEmpty() != clickedItem.isEmpty()) {
+            final boolean carried = clickedItem.isEmpty();
+            final BundleContainer bundle = tracker.getBundle(carried ? cursorItem : clickedItem);
+            if (bundle == null) {
+                return null;
+            }
+            final int selected = carried ? -1 : tracker.selectedBundleItem(javaSlot);
+            tracker.selectBundleItem(-1, -1);
+            return this.takeFromBundle(bundle, selected, carried ? clicked : cursor, snapshots, requestId);
+        }
+        return null;
+    }
+
+    private List<InventoryStackRequest.Action> putInBundle(final BundleContainer bundle, final SlotRef source,
+                                                           final Map<Container, BedrockItem[]> snapshots, final int requestId) {
+        BedrockItem item = source.container().getItem(source.slot());
+        final int weight = this.bundleWeight(item);
+        int free = BUNDLE_CAPACITY;
+        for (int slot : bundle.usedSlots()) {
+            free -= this.bundleWeight(bundle.getItem(slot)) * bundle.getItem(slot).amount();
+        }
+        int remaining = Math.min(item.amount(), Math.max(0, free / weight));
+        final List<InventoryStackRequest.Action> actions = new ArrayList<>();
+        this.snapshot(snapshots, source.container());
+        this.snapshot(snapshots, bundle);
+        for (int slot = 0; slot < bundle.size() && remaining > 0; slot++) {
+            final BedrockItem target = bundle.getItem(slot);
+            if (!target.isEmpty() && target.isDifferent(item)) {
+                continue;
+            }
+            final int count = Math.min(remaining, this.maxStackSize(item) - target.amount());
+            if (count <= 0) {
+                continue;
+            }
+            actions.add(new InventoryStackRequest.Place(
+                count,
+                this.requestSlot(source.container(), source.slot(), item),
+                this.requestSlot(bundle, slot, target)
+            ));
+            bundle.setPredictedItem(slot, this.markModified(this.withAmount(target.isEmpty() ? item : target, target.amount() + count), requestId));
+            item = this.markModified(this.withRemovedAmount(item, count), requestId);
+            source.container().setPredictedItem(source.slot(), item);
+            remaining -= count;
+        }
+        return actions;
+    }
+
+    /** @param selected Java's index of the item to take or -1 for the newest one */
+    private List<InventoryStackRequest.Action> takeFromBundle(final BundleContainer bundle, final int selected, final SlotRef destination,
+                                                              final Map<Container, BedrockItem[]> snapshots, final int requestId) {
+        final List<Integer> slots = bundle.usedSlots();
+        if (slots.isEmpty()) {
+            return List.of();
+        }
+        final int slot = slots.get(selected >= 0 && selected < slots.size() ? selected : 0);
+        final BedrockItem item = bundle.getItem(slot);
+        if (!destination.container().mayPlace(destination.slot(), item)) {
+            return List.of();
+        }
+        final int count = Math.min(item.amount(), this.capacity(destination, item));
+        this.snapshot(snapshots, destination.container());
+        this.snapshot(snapshots, bundle);
+        final InventoryStackRequest.Take take = new InventoryStackRequest.Take(
+            count,
+            this.requestSlot(bundle, slot, item),
+            this.requestSlot(destination.container(), destination.slot(), BedrockItem.empty())
+        );
+        destination.container().setPredictedItem(destination.slot(), this.markModified(this.withAmount(item, count), requestId));
+        bundle.setPredictedItem(slot, this.markModified(this.withRemovedAmount(item, count), requestId));
+        return List.of(take);
+    }
+
+    /** How much of a bundle's 64 one of the item takes up. */
+    private int bundleWeight(final BedrockItem item) {
+        final BundleContainer bundle = this.user.get(InventoryTracker.class).getBundle(item);
+        if (bundle == null) {
+            return BUNDLE_CAPACITY / Math.max(1, Math.min(BUNDLE_CAPACITY, this.maxStackSize(item)));
+        }
+        int weight = 4;
+        for (int slot : bundle.usedSlots()) {
+            weight += this.bundleWeight(bundle.getItem(slot)) * bundle.getItem(slot).amount();
+        }
+        return weight;
     }
 
     private InventoryStackRequest.Action handlePickup(final short javaSlot, final byte button, final InventoryTracker tracker,

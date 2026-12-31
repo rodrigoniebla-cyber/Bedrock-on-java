@@ -1,3 +1,8 @@
+## 1.5.2
+
+- Bundles work in Bedrock worlds: put items in, take them out, and pick one with the mouse wheel, also in creative
+- Bundles show everything that is in them
+
 ## 1.5.1
 
 - Hoppers, droppers, dispensers, brewing stands, chest boats and hopper minecarts now open in Bedrock worlds

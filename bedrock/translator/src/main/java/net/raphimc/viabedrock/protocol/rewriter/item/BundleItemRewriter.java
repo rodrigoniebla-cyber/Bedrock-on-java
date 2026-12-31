@@ -17,7 +17,6 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter.item;
 
-import com.viaversion.nbt.tag.IntTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
@@ -28,40 +27,23 @@ import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
 import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 
-import java.util.Arrays;
 
 public class BundleItemRewriter implements ItemRewriter.NbtRewriter {
 
     @Override
     public void toJava(final UserConnection user, final BedrockItem bedrockItem, final Item javaItem) {
-        if (bedrockItem.tag() == null) {
+        final Integer bundleId = user.get(ItemRewriter.class).bundleId(bedrockItem);
+        if (bundleId == null) {
             return;
         }
 
-        final IntTag bundleIdTag = bedrockItem.tag().getIntTag("bundle_id");
-        if (bundleIdTag == null || bundleIdTag.asInt() == 0) {
-            return;
-        }
-
-        final FullContainerName containerName = new FullContainerName(ContainerEnumName.DynamicContainer, bundleIdTag.asInt());
+        final FullContainerName containerName = new FullContainerName(ContainerEnumName.DynamicContainer, bundleId);
         final BundleContainer bundleContainer = user.get(InventoryTracker.class).getDynamicContainer(containerName);
         if (bundleContainer == null) {
             return;
         }
 
-        Item[] javaItems = bundleContainer.getJavaBundleItems();
-        for (int i = 0; i < javaItems.length; i++) {
-            if (javaItems[i].isEmpty()) {
-                javaItems = Arrays.copyOfRange(javaItems, 0, i);
-                break;
-            }
-        }
-        for (int i = 0; i < javaItems.length / 2; i++) {
-            final Item temp = javaItems[i];
-            javaItems[i] = javaItems[javaItems.length - i - 1];
-            javaItems[javaItems.length - i - 1] = temp;
-        }
-        javaItem.dataContainer().set(VersionedTypes.V26_4.structuredDataKeys().bundleContents, javaItems);
+        javaItem.dataContainer().set(VersionedTypes.V26_4.structuredDataKeys().bundleContents, bundleContainer.getJavaBundleItems());
     }
 
 }

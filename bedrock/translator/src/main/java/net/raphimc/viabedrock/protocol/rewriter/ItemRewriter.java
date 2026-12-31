@@ -469,10 +469,20 @@ public class ItemRewriter extends StoredObject {
             || item.equals("ominous_bottle") || item.equals("mushroom_stew") || item.equals("rabbit_stew")
             || item.equals("beetroot_soup") || item.equals("suspicious_stew") || item.equals("cake")
             || item.equals("totem_of_undying") || item.equals("goat_horn") || item.equals("spyglass")
-            || item.equals("bundle") || item.endsWith("_shulker_box") || item.equals("shulker_box")) {
+            || item.equals("bundle") || item.endsWith("_bundle") || item.endsWith("_shulker_box") || item.equals("shulker_box")) {
             return 1;
         }
         return 64;
+    }
+
+    /** @return the id of the bundle's contents or null if the item isn't a bundle */
+    public Integer bundleId(final BedrockItem item) {
+        if (item == null || item.isEmpty() || item.tag() == null
+            || !CustomItemTags.BUNDLE.equals(BedrockProtocol.MAPPINGS.getBedrockCustomItemTags().get(this.items.inverse().get(item.identifier())))) {
+            return null;
+        }
+        final IntTag bundleId = item.tag().getIntTag("bundle_id");
+        return bundleId != null ? bundleId.asInt() : null;
     }
 
     public BiMap<String, Integer> getItems() {

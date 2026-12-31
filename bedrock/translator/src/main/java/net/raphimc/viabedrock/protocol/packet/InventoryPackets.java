@@ -74,6 +74,7 @@ import net.raphimc.viabedrock.api.model.container.FurnaceContainer;
 import net.raphimc.viabedrock.api.model.container.HorseContainer;
 import net.raphimc.viabedrock.api.model.container.MerchantContainer;
 import net.raphimc.viabedrock.api.model.container.StorageContainer;
+import net.raphimc.viabedrock.api.model.container.dynamic.BundleContainer;
 import net.raphimc.viabedrock.api.model.container.player.InventoryContainer;
 import net.raphimc.viabedrock.api.model.entity.AbstractHorseEntity;
 import net.raphimc.viabedrock.api.model.entity.Entity;
@@ -382,6 +383,12 @@ public final class InventoryPackets {
                 open.write(Types.TAG, TextUtil.textComponentToNbt(container.title()));
                 open.send(BedrockProtocol.class);
             }
+            if (container instanceof BundleContainer bundle) {
+                wrapper.cancel();
+                bundle.setItems(items);
+                sendBundle(wrapper.user(), bundle);
+                return;
+            }
             if (container != null && container.setItems(items)) {
                 if (preserveCreativeCursor(wrapper.user(), inventoryTracker, container)) {
                     wrapper.cancel();
@@ -414,6 +421,12 @@ public final class InventoryPackets {
 
             final InventoryTracker inventoryTracker = wrapper.user().get(InventoryTracker.class);
             final Container container = inventoryTracker.getContainerClientbound((byte) containerId, containerName, storageItem);
+            if (container instanceof BundleContainer bundle) {
+                wrapper.cancel();
+                bundle.setItem(slot, item);
+                sendBundle(wrapper.user(), bundle);
+                return;
+            }
             if (container != null && container.setItem(slot, item)) {
                 if (container.type() == ContainerType.HUD && slot == 0) { // cursor item
                     wrapper.setPacketType(ClientboundPackets26_4.SET_CURSOR_ITEM);
@@ -694,7 +707,12 @@ public final class InventoryPackets {
                         if (menu instanceof CraftingTableContainer && correctedContainers.contains(inventoryTracker.getHudContainer())) {
                             correctedContainers.add(menu);
                         }
-                        for (Container container : correctedContainers) {
+                        for (Container corrected : correctedContainers) {
+                            // Java has a bundle's contents in the bundle itself.
+                            final Container container = corrected instanceof BundleContainer bundle ? bundle.holder() : corrected;
+                            if (container == null) {
+                                continue;
+                            }
                             // Armor, offhand and HUD redirect to the same combined player menu.
                             if (!(container instanceof InventoryContainer) && !isPlayerInventoryContainer(inventoryTracker, container)
                                 && container != inventoryTracker.getHudContainer()) {
@@ -956,6 +974,14 @@ public final class InventoryPackets {
             } else {
                 queueClick(user, menu, containerId, revision, slot, button, action);
             }
+        });
+        protocol.registerServerbound(ServerboundPackets26_3.BUNDLE_ITEM_SELECTED, null, wrapper -> {
+            wrapper.cancel();
+            final int slot = wrapper.read(Types.VAR_INT); // slot
+            final int index = wrapper.read(Types.VAR_INT); // selected item
+            final UserConnection user = wrapper.user();
+            // In order with the clicks, which may still wait for the server.
+            user.get(InventoryRequestTracker.class).executeWhenIdle(() -> user.get(InventoryTracker.class).selectBundleItem(slot, index));
         });
         protocol.registerServerbound(ServerboundPackets26_3.RENAME_ITEM, null, wrapper -> {
             wrapper.cancel();
@@ -1249,6 +1275,24 @@ public final class InventoryPackets {
         };
     }
 
+    /** Shows the new contents of a bundle by sending the item again. */
+    private static void sendBundle(final UserConnection user, final BundleContainer bundle) {
+        final InventoryTracker inventoryTracker = user.get(InventoryTracker.class);
+        final Container holder = bundle.holder();
+        if (holder == null) {
+            return; // The bundle itself is sent after its contents
+        }
+        if (preserveCreativeCursor(user, inventoryTracker, holder)) {
+            if (holder != inventoryTracker.getHudContainer()) {
+                PacketFactory.sendJavaContainerSetSlot(user, holder, bundle.holderSlot());
+            }
+        } else if (isPlayerInventoryContainer(inventoryTracker, holder) || holder == inventoryTracker.getHudContainer()) {
+            PacketFactory.sendJavaContainerSetContent(user, inventoryTracker.getInventoryContainer());
+        } else {
+            PacketFactory.sendJavaContainerSetContent(user, holder);
+        }
+    }
+
     private static boolean isPlayerInventoryContainer(final InventoryTracker inventoryTracker, final Container container) {
         return container == inventoryTracker.getInventoryContainer()
             || container == inventoryTracker.getArmorContainer()
@@ -1348,10 +1392,78 @@ public final class InventoryPackets {
         changes.remove(next);
         if (source != null) {
             moveCreativeItem(user, source, next, changes);
-        } else {
+        } else if (!changeCreativeBundle(user, next, changes)) {
             handleCreativeSlot(user, next.slot(), next.item());
         }
         user.get(InventoryRequestTracker.class).continueWhenIdle(() -> applyCreativeChanges(user, changes));
+    }
+
+    /**
+     * Java only reports the bundle with its new contents. Turns that into changes of the slots inside of it,
+     * because Bedrock would otherwise replace the bundle with an empty one.
+     */
+    private static boolean changeCreativeBundle(final UserConnection user, final CreativeMoveTracker.Change change,
+                                                final List<CreativeMoveTracker.Change> changes) {
+        final InventoryTracker tracker = user.get(InventoryTracker.class);
+        final CreativeMoveTracker.Slot target = change.slot();
+        if (change.item().isEmpty()) {
+            return false;
+        }
+
+        final BundleContainer bundle = target != null ? tracker.getBundle(target.item()) : null;
+        if (bundle != null && CreativeContentStorage.isSameItem(withoutBundleContents(target.javaItem()), withoutBundleContents(change.item()))) {
+            if (CreativeContentStorage.isSameItem(target.javaItem(), change.item())) {
+                return false;
+            }
+            final Item[] contents = change.item().dataContainer().get(VersionedTypes.V26_4.structuredDataKeys().bundleContents);
+            final List<Item> wanted = new ArrayList<>(contents != null ? List.of(contents) : List.of());
+            final List<CreativeMoveTracker.Change> inside = new ArrayList<>();
+            final List<Integer> free = new ArrayList<>();
+            for (int slot = 0; slot < bundle.size(); slot++) {
+                final CreativeMoveTracker.Slot inner = new CreativeMoveTracker.Slot(bundle, slot);
+                if (inner.item().isEmpty()) {
+                    free.add(slot);
+                    continue;
+                }
+                final Item current = inner.javaItem();
+                final Item kept = wanted.stream().filter(item -> CreativeContentStorage.isSameItem(current, item)).findFirst().orElse(null);
+                if (kept == null) {
+                    inside.add(new CreativeMoveTracker.Change(inner, StructuredItem.empty()));
+                } else {
+                    wanted.remove(kept);
+                    if (kept.amount() != current.amount()) {
+                        inside.add(new CreativeMoveTracker.Change(inner, kept));
+                    }
+                }
+            }
+            for (int i = wanted.size() - 1; i >= 0 && !free.isEmpty(); i--) { // Java's newest item is the first one
+                inside.add(new CreativeMoveTracker.Change(new CreativeMoveTracker.Slot(bundle, free.remove(0)), wanted.get(i)));
+            }
+            changes.addAll(0, inside);
+            return true;
+        }
+
+        // The contents changed while Java carried the bundle.
+        for (CreativeMoveTracker.Held held : tracker.creativeMoves().held()) {
+            if (held.available() > 0 && !held.slot().equals(target) && tracker.getBundle(held.item()) != null
+                && CreativeContentStorage.isSameItem(withoutBundleContents(held.slot().javaItem()), withoutBundleContents(change.item()))) {
+                tracker.creativeMoves().release(held.slot());
+                moveCreativeItem(user, new CreativeSource(held.slot(), 1), change, changes);
+                if (target != null) {
+                    changes.add(0, change);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Item withoutBundleContents(final Item item) {
+        final Item copy = item.copy();
+        if (!copy.isEmpty()) {
+            copy.dataContainer().remove(VersionedTypes.V26_4.structuredDataKeys().bundleContents);
+        }
+        return copy;
     }
 
     /** Finds the existing item which Java wants in another slot, if the creative catalog cannot recreate it. */
