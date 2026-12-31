@@ -793,6 +793,10 @@ public abstract class Container {
             }
         } else if (this instanceof EnchantingContainer enchanting) {
             destinations.add(new SlotRef(enchanting, enchanting.quickMoveSlot(sourceItem)));
+        } else if (this instanceof BrewingStandContainer brewing) {
+            for (int slot : brewing.quickMoveSlots()) {
+                destinations.add(new SlotRef(brewing, slot));
+            }
         } else {
             for (int slot = 0; slot < (this instanceof AnvilContainer ? 2 : this.size()); slot++) {
                 destinations.add(new SlotRef(this, slot));

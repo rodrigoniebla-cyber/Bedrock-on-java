@@ -18,6 +18,7 @@
 package net.raphimc.viabedrock.protocol.storage;
 
 import net.raphimc.viabedrock.api.model.container.AnvilContainer;
+import com.google.common.collect.EvictingQueue;
 import com.viaversion.viaversion.api.connection.StoredObject;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -52,6 +53,7 @@ import net.raphimc.viabedrock.protocol.rewriter.BlockStateRewriter;
 import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 
+import java.util.Collection;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -78,6 +80,9 @@ public class InventoryTracker extends StoredObject {
     private final ArmorContainer armorContainer = new ArmorContainer(this.user());
     private final HudContainer hudContainer = new HudContainer(this.user());
     private final Map<FullContainerName, BundleContainer> dynamicContainerRegistry = new HashMap<>();
+
+    /** What the server sent for a container it hasn't opened yet. */
+    private final EvictingQueue<ContainerData> earlyContainerData = EvictingQueue.create(8);
 
     private Container currentContainer = null;
     private Container pendingCloseContainer = null;
@@ -145,6 +150,13 @@ public class InventoryTracker extends StoredObject {
                 this.currentContainer instanceof EnchantingContainer ? this.currentContainer : null;
             default -> this.currentContainer != null && containerName.equals(this.currentContainer.getFullContainerName(slot)) ? this.currentContainer : null;
         };
+    }
+
+    public Collection<ContainerData> earlyContainerData() {
+        return this.earlyContainerData;
+    }
+
+    public record ContainerData(byte containerId, int property, int value) {
     }
 
     public BundleContainer getDynamicContainer(final FullContainerName containerName) {

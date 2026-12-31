@@ -7,11 +7,11 @@ The Bedrock connection itself, including the Microsoft sign-in, is done by
 our own Bedrock mod, which is based on [ViaFabricPlusPeaks](https://github.com/Peaks2000/ViaFabricPlusPeaks). Its source is in
 the [`bedrock`](bedrock) folder.
 
-**[Download edition-switch-1.5.0.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.5.0.jar)** (32 MB)
+**[Download edition-switch-1.5.1.jar](https://github.com/rodrigoniebla-cyber/Bedrock-on-java/raw/main/download/edition-switch-1.5.1.jar)** (32 MB)
 
 ## Install
 
-Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.5.0.jar` in your
+Install [Fabric Loader](https://fabricmc.net/use/) 0.20.0 or newer, then put `edition-switch-1.5.1.jar` in your
 `mods` folder. The Bedrock mod is inside it and is added to the folder when Minecraft closes for the first time, so start it twice.
 
 Coming from an older version? Just replace the jar. The older Bedrock mods are replaced when Minecraft closes, so start it twice.

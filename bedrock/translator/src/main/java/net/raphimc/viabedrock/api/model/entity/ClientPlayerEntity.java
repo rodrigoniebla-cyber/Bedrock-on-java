@@ -31,6 +31,7 @@ import net.raphimc.viabedrock.ViaBedrock;
 import net.raphimc.viabedrock.api.util.EnumUtil;
 import net.raphimc.viabedrock.api.util.MathUtil;
 import net.raphimc.viabedrock.api.util.PacketFactory;
+import net.raphimc.viabedrock.api.util.TextUtil;
 import net.raphimc.viabedrock.protocol.BedrockProtocol;
 import net.raphimc.viabedrock.protocol.PlayerActionPacketFactory;
 import net.raphimc.viabedrock.protocol.ServerboundBedrockPackets;
@@ -126,6 +127,8 @@ public class ClientPlayerEntity extends PlayerEntity {
     private boolean localSwimStroke;
     private boolean clientClimbing;
     private boolean clientWaterContact;
+
+    private boolean knowsVisitor;
 
     public ClientPlayerEntity(final UserConnection user, final long runtimeId, final UUID javaUuid, final PlayerAbilities abilities) {
         super(user, runtimeId, 1, javaUuid, abilities);
@@ -690,6 +693,14 @@ public class ClientPlayerEntity extends PlayerEntity {
         }
 
         final PlayerPermissionLevel playerPermission = PlayerPermissionLevel.getByValue(abilities.playerPermission());
+        final boolean visitor = playerPermission == PlayerPermissionLevel.Visitor
+            && !abilities.getBooleanValue(AbilitiesIndex.Mine) && !abilities.getBooleanValue(AbilitiesIndex.OpenContainers);
+        if (visitor && !this.knowsVisitor) {
+            // Otherwise it looks like the mod is broken.
+            PacketFactory.sendJavaSystemChat(this.user, TextUtil.stringToNbt(
+                "§eYou're a Visitor in this world, so you can't break, place, open or attack anything. Ask the owner to make you a Member."));
+        }
+        this.knowsVisitor = visitor;
         if (playerPermission == PlayerPermissionLevel.Operator || (playerPermission == PlayerPermissionLevel.Custom && abilities.getBooleanValue(AbilitiesIndex.OperatorCommands))) {
             PacketFactory.sendJavaEntityEvent(this.user, this, EntityEvent.PERMISSION_LEVEL_OWNERS);
         } else {

@@ -1,3 +1,10 @@
+## 1.5.1
+
+- Hoppers, droppers, dispensers, brewing stands, chest boats and hopper minecarts now open in Bedrock worlds
+- Beds and other colored blocks keep their color when you aren't allowed to break them
+- A message tells you when you're only a Visitor in a world, because Visitors can't break, open or attack anything
+- Double chests, ender chests, trapped chests and shulker boxes show their proper names
+
 ## 1.5.0
 
 - Switch between Java and Bedrock without a restart

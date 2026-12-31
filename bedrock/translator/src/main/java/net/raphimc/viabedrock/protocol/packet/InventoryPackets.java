@@ -66,12 +66,14 @@ import net.raphimc.viabedrock.api.model.container.AnvilContainer;
 import net.raphimc.viabedrock.api.model.container.EnchantingContainer;
 import net.raphimc.viabedrock.api.model.container.WorkstationContainer;
 import net.raphimc.viabedrock.protocol.model.EnchantOption;
+import net.raphimc.viabedrock.api.model.container.BrewingStandContainer;
 import net.raphimc.viabedrock.api.model.container.ChestContainer;
 import net.raphimc.viabedrock.api.model.container.Container;
 import net.raphimc.viabedrock.api.model.container.CraftingTableContainer;
 import net.raphimc.viabedrock.api.model.container.FurnaceContainer;
 import net.raphimc.viabedrock.api.model.container.HorseContainer;
 import net.raphimc.viabedrock.api.model.container.MerchantContainer;
+import net.raphimc.viabedrock.api.model.container.StorageContainer;
 import net.raphimc.viabedrock.api.model.container.player.InventoryContainer;
 import net.raphimc.viabedrock.api.model.entity.AbstractHorseEntity;
 import net.raphimc.viabedrock.api.model.entity.Entity;
@@ -160,7 +162,7 @@ public final class InventoryPackets {
             final boolean chestCart = type == ContainerType.MINECART_CHEST;
             final BedrockBlockEntity blockEntity = chestCart ? null : chunkTracker.getBlockEntity(position);
             final String blockTag = chestCart ? null : blockStateRewriter.tag(chunkTracker.getBlockState(position));
-            TextComponent title = new TranslationComponent("container." + (chestCart || type == ContainerType.CONTAINER && blockTag == null ? "chest" : blockTag));
+            TextComponent title = new TranslationComponent(containerTitle(type, chestCart ? null : blockTag, blockContainerSize(blockTag, blockEntity) == 54));
             if (blockEntity != null && blockEntity.tag().get("CustomName") instanceof StringTag customNameTag) {
                 title = TextUtil.stringToTextComponent(wrapper.user().get(ResourcePackStorage.class).getTexts().translate(customNameTag.getValue()));
             }
@@ -180,6 +182,12 @@ public final class InventoryPackets {
                 case WORKBENCH -> container = new CraftingTableContainer(wrapper.user(), containerId, new TranslationComponent("container.crafting"));
                 case ANVIL -> container = new AnvilContainer(wrapper.user(), containerId, new TranslationComponent("container.repair"), position);
                 case ENCHANTMENT -> container = new EnchantingContainer(wrapper.user(), containerId, new TranslationComponent("container.enchant"), position);
+                // A hopper minecart is also opened as a hopper, but there is no hopper block where it is.
+                case HOPPER, DISPENSER, DROPPER -> container = new StorageContainer(wrapper.user(), containerId, type, title,
+                    type == ContainerType.HOPPER && !CustomBlockTags.HOPPER.equals(blockTag) ? null : position);
+                case MINECART_HOPPER, CHEST_BOAT -> container = new StorageContainer(wrapper.user(), containerId, type,
+                    new TranslationComponent(containerTitle(type, null, false)), null);
+                case BREWING_STAND -> container = new BrewingStandContainer(wrapper.user(), containerId, title, position);
                 case FURNACE, BLAST_FURNACE, SMOKER -> container = new FurnaceContainer(wrapper.user(), containerId, type, title, position);
                 case TRADE -> container = new MerchantContainer(wrapper.user(), containerId,
                     new TranslationComponent(entityUniqueId == -1L ? "entity.minecraft.wandering_trader" : "entity.minecraft.villager"));
@@ -209,6 +217,17 @@ public final class InventoryPackets {
                 : BedrockProtocol.MAPPINGS.getBedrockToJavaContainers().get(type);
             wrapper.write(Types.VAR_INT, javaMenu); // type
             wrapper.write(Types.TAG, TextUtil.textComponentToNbt(container.title())); // title
+            if (container instanceof BrewingStandContainer brewingStand) {
+                // The server sends the current fuel and progress just before it opens the screen.
+                wrapper.send(BedrockProtocol.class);
+                wrapper.cancel();
+                for (InventoryTracker.ContainerData data : inventoryTracker.earlyContainerData()) {
+                    if (data.containerId() == containerId) {
+                        brewingStand.sendJavaData(data.property(), data.value());
+                    }
+                }
+            }
+            inventoryTracker.earlyContainerData().clear();
         });
         protocol.registerClientbound(ClientboundBedrockPackets.PLAYER_ENCHANT_OPTIONS, null, wrapper -> {
             wrapper.cancel();
@@ -318,7 +337,16 @@ public final class InventoryPackets {
             final byte containerId = wrapper.read(Types.BYTE);
             final int property = wrapper.read(BedrockTypes.VAR_INT);
             final int value = wrapper.read(BedrockTypes.VAR_INT);
-            final Container container = wrapper.user().get(InventoryTracker.class).getCurrentContainer();
+            final InventoryTracker inventoryTracker = wrapper.user().get(InventoryTracker.class);
+            final Container container = inventoryTracker.getCurrentContainer();
+            if (container == null) {
+                inventoryTracker.earlyContainerData().add(new InventoryTracker.ContainerData(containerId, property, value));
+            }
+            if (container instanceof BrewingStandContainer brewingStand && container.containerId() == containerId) {
+                wrapper.cancel();
+                brewingStand.sendJavaData(property, value);
+                return;
+            }
             if (container == null || container.containerId() != containerId
                 || (container.type() != ContainerType.FURNACE
                     && container.type() != ContainerType.BLAST_FURNACE
@@ -1108,6 +1136,24 @@ public final class InventoryPackets {
             wrapper.write(Types.UNSIGNED_BYTE, (short) 9); // number of empty hotbar slots (vanilla client always sends 9)
             wrapper.write(Types.BOOLEAN, includeData); // include data
         });
+    }
+
+    public static String containerTitle(final ContainerType type, final String blockTag, final boolean doubleChest) {
+        return "container." + switch (type) {
+            case HOPPER, MINECART_HOPPER -> "hopper";
+            case DISPENSER -> "dispenser";
+            case DROPPER -> "dropper";
+            case BREWING_STAND -> "brewing";
+            case FURNACE -> "furnace";
+            case BLAST_FURNACE -> "blast_furnace";
+            case SMOKER -> "smoker";
+            default -> doubleChest ? "chestDouble" : switch (blockTag != null ? blockTag : "") {
+                case CustomBlockTags.BARREL -> "barrel";
+                case CustomBlockTags.ENDER_CHEST -> "enderchest";
+                case CustomBlockTags.SHULKER_BOX -> "shulkerBox";
+                default -> "chest";
+            };
+        };
     }
 
     public static int blockContainerSize(final String blockTag, final BedrockBlockEntity blockEntity) {

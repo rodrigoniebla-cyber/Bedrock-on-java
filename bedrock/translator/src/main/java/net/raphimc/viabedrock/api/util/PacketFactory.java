@@ -266,6 +266,14 @@ public final class PacketFactory {
         writeJavaContainerSetContent(wrapper, container, wrapper.user().get(InventoryTracker.class).getHudContainer().getJavaItem(0));
     }
 
+    public static void sendJavaContainerSetData(final UserConnection user, final Container container, final int property, final int value) {
+        final PacketWrapper containerSetData = PacketWrapper.create(ClientboundPackets26_4.CONTAINER_SET_DATA, user);
+        containerSetData.write(Types.VAR_INT, (int) container.javaContainerId()); // container id
+        containerSetData.write(Types.SHORT, (short) property); // property
+        containerSetData.write(Types.SHORT, (short) value); // value
+        containerSetData.send(BedrockProtocol.class);
+    }
+
     public static void writeJavaContainerSetContent(final PacketWrapper wrapper, final Container container, final Item cursorItem) {
         wrapper.write(Types.VAR_INT, (int) container.javaContainerId()); // container id
         wrapper.write(Types.VAR_INT, 0); // revision
