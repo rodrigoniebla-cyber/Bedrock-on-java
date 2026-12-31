@@ -43,7 +43,7 @@ public final class BlockPlacementPredictionTickTask implements Runnable {
                 try {
                     final BlockPlacementPredictionTracker.Expiration expiration = predictionTracker.expire(System.nanoTime());
                     for (BlockPosition position : expiration.resyncPositions()) {
-                        PacketFactory.sendJavaBlockUpdate(info, position, chunkTracker.getJavaBlockState(position));
+                        PacketFactory.sendJavaBlockUpdate(info, position, chunkTracker.getJavaBlockStateWithBlockEntity(position));
                         chunkTracker.updateCustomBlockDisplay(position);
                     }
                     if (!expiration.resyncPositions().isEmpty()) {

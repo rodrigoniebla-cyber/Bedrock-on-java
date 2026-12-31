@@ -277,6 +277,23 @@ public class ChunkTracker extends StoredObject {
             : this.connectPlant(blockPosition, rewriter.verticalPlant(visible), javaState);
     }
 
+    /**
+     * Like {@link #getJavaBlockState(BlockPosition)}, but with what Bedrock keeps in the block entity and Java in the
+     * block state, such as the color of a bed. Use this to put a block back on the Java client.
+     */
+    public int getJavaBlockStateWithBlockEntity(final BlockPosition blockPosition) {
+        final int bedrockState = this.getBlockState(0, blockPosition);
+        final String tag = this.user().get(BlockStateRewriter.class).tag(bedrockState);
+        final BedrockBlockEntity bedrockBlockEntity = this.getBlockEntity(blockPosition);
+        // getJavaBlockState already pairs chests, and their block entity only adds the items.
+        final boolean chest = CustomBlockTags.CHEST.equals(tag) || CustomBlockTags.TRAPPED_CHEST.equals(tag);
+        if (bedrockBlockEntity != null && !chest && BlockEntityRewriter.isBlockEntity(tag)
+            && BlockEntityRewriter.toJava(this.user(), bedrockState, bedrockBlockEntity) instanceof BlockEntityWithBlockState withBlockState) {
+            return withBlockState.blockState();
+        }
+        return this.getJavaBlockState(blockPosition);
+    }
+
     private CustomBlockModel customBlockModel(final BlockPosition position) {
         final int stateId = visibleLayerBlockState(this.getBlockState(0, position), this.getBlockState(1, position), this.bedrockAirId());
         return this.customBlockModel(this.user().get(BlockStateRewriter.class), stateId);
@@ -637,6 +654,9 @@ public class ChunkTracker extends StoredObject {
             } else if (layer == 0 && CustomBlockTags.ITEM_FRAME.equals(tag)) {
                 entityTracker.itemFrames().update(blockPosition, blockStateRewriter.blockState(blockState), this.getBlockEntity(blockPosition));
             }
+        } else if (layer == 0) {
+            // The server sends an unchanged block to undo something the client did.
+            remappedBlockState = this.getJavaBlockStateWithBlockEntity(blockPosition);
         }
 
         return new IntObjectImmutablePair<>(remappedBlockState, null);
