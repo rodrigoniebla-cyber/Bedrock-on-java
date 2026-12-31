@@ -108,6 +108,10 @@ public final class InventoryRequestTracker extends StoredObject {
         }
     }
 
+    public boolean hasUnsentRequests() {
+        return !this.queuedRequests.isEmpty();
+    }
+
     /** A close may follow requests already on the wire, but must not overtake unsent clicks. */
     public boolean deferClose(final Runnable close) {
         if (this.queuedRequests.isEmpty()) {

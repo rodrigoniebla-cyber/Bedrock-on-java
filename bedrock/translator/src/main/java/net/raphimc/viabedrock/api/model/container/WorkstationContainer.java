@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /** A block with two input slots whose items belong to the player and are handed back when it closes. */
 public abstract class WorkstationContainer extends Container {
@@ -167,58 +168,11 @@ public abstract class WorkstationContainer extends Container {
 
     /** Bedrock keeps the inputs until the client moves them back, so do that before closing. */
     public void returnInputs() {
-        boolean empty = true;
-        for (int input = 0; input < this.inputs(); input++) {
-            empty &= this.getItem(input).isEmpty();
-        }
-        if (empty) {
-            return;
-        }
-        final Container inventory = this.user.get(InventoryTracker.class).getInventoryContainer();
-        final ItemRewriter items = this.user.get(ItemRewriter.class);
-        final Map<Container, BedrockItem[]> snapshots = new IdentityHashMap<>();
-        this.user.get(InventoryRequestTracker.class).send(requestId -> {
-            snapshots.put(this, this.getItems());
-            snapshots.put(inventory, inventory.getItems());
-            final List<InventoryStackRequest.Action> actions = new ArrayList<>();
-            for (int source = 0; source < this.inputs(); source++) {
-                BedrockItem item = this.getItem(source);
-                // Fill matching stacks first, then empty slots. A full inventory leaves the rest in the block.
-                for (int pass = 0; pass < 2; pass++) {
-                    for (int slot = 0; slot < inventory.size() && !item.isEmpty(); slot++) {
-                        final BedrockItem target = inventory.getItem(slot);
-                        if (pass == 0 ? target.isEmpty() || target.isDifferent(item) : !target.isEmpty()) {
-                            continue;
-                        }
-                        final int count = Math.min(item.amount(), items.maxStackSize(item) - (target.isEmpty() ? 0 : target.amount()));
-                        if (count <= 0) {
-                            continue;
-                        }
-                        actions.add(new InventoryStackRequest.Place(count,
-                            this.requestSlot(this, source, item), this.requestSlot(inventory, slot, target)));
-                        final BedrockItem moved = target.isEmpty() ? item.copy() : target.copy();
-                        moved.setAmount(count + (target.isEmpty() ? 0 : target.amount()));
-                        moved.setNetId(requestId);
-                        inventory.setPredictedItem(slot, moved);
-                        BedrockItem remaining = BedrockItem.empty();
-                        if (item.amount() > count) {
-                            remaining = item.copy();
-                            remaining.setAmount(item.amount() - count);
-                            remaining.setNetId(requestId);
-                        }
-                        item = remaining;
-                        this.setPredictedItem(source, item);
-                    }
-                }
-            }
-            return actions;
-        }, snapshots);
+        ItemReturns.send(this.user, this, IntStream.range(0, this.inputs()).toArray());
     }
 
     protected final InventoryStackRequest.Slot requestSlot(final Container container, final int slot, final BedrockItem item) {
-        return new InventoryStackRequest.Slot(
-            container.getFullContainerName(slot), container.stackRequestSlot(slot), item.netId() != null ? item.netId() : 0
-        );
+        return ItemReturns.requestSlot(container, slot, item);
     }
 
 }

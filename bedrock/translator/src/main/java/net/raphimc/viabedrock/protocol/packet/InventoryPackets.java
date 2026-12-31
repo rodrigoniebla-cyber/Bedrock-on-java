@@ -62,6 +62,7 @@ import net.lenni0451.mcstructs_bedrock.forms.types.ModalForm;
 import net.lenni0451.mcstructs_bedrock.text.utils.BedrockTextUtils;
 import net.raphimc.viabedrock.ViaBedrock;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
+import net.raphimc.viabedrock.api.model.container.ItemReturns;
 import net.raphimc.viabedrock.api.model.container.BeaconContainer;
 import net.raphimc.viabedrock.api.model.container.CartographyContainer;
 import net.raphimc.viabedrock.api.model.container.CrafterContainer;
@@ -1176,8 +1177,12 @@ public final class InventoryPackets {
                         return;
                     }
                     inventoryTracker.cancelOpeningClicks();
+                    final boolean returnsItems = user.get(EntityTracker.class).getClientPlayer().javaGameMode() != GameMode.CREATIVE;
                     if (container == null) {
                         wrapper.cancel();
+                        if (returnsItems) {
+                            user.get(InventoryRequestTracker.class).executeWhenIdle(() -> ItemReturns.returnLooseItems(user));
+                        }
                         return;
                     }
 
@@ -1191,12 +1196,25 @@ public final class InventoryPackets {
                         user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
                             if (inventoryTracker.getCurrentContainer() == workstation) {
                                 workstation.returnInputs();
+                                if (returnsItems) {
+                                    ItemReturns.returnLooseItems(user);
+                                }
                                 closeIfCurrent(user, inventoryTracker, workstation);
                             }
                         });
                         return;
                     }
 
+                    if (returnsItems && (ItemReturns.hasLooseItems(user) || user.get(InventoryRequestTracker.class).hasUnsentRequests())) {
+                        wrapper.cancel();
+                        user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
+                            if (inventoryTracker.getCurrentContainer() == container) {
+                                ItemReturns.returnLooseItems(user);
+                                closeIfCurrent(user, inventoryTracker, container);
+                            }
+                        });
+                        return;
+                    }
                     if (container instanceof InventoryContainer) {
                         user.get(InventoryRequestTracker.class).executeWhenIdle(() -> discardHeldCreativeItems(user));
                     }
