@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.api.util;
 
+import com.viaversion.viaversion.api.minecraft.GlobalBlockPosition;
 import net.raphimc.viabedrock.api.model.container.CrafterContainer;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -167,6 +168,16 @@ public final class PacketFactory {
 
     public static ClientboundPackets26_4 javaCreativeCursorRollbackPacketType() {
         return ClientboundPackets26_4.CONTAINER_SET_CONTENT;
+    }
+
+    /** Java servers send this with every world. Minimap mods wait for it, and tell worlds apart by it. */
+    public static void sendJavaWorldSpawn(final UserConnection user) {
+        final BlockPosition spawn = user.get(GameSessionStorage.class).worldSpawn();
+        final PacketWrapper setSpawn = PacketWrapper.create(ClientboundPackets26_4.SET_DEFAULT_SPAWN_POSITION, user);
+        setSpawn.write(Types.GLOBAL_POSITION, new GlobalBlockPosition(Dimension.OVERWORLD.getKey(), spawn.x(), spawn.y(), spawn.z())); // position
+        setSpawn.write(Types.FLOAT, 0F); // yaw
+        setSpawn.write(Types.FLOAT, 0F); // pitch
+        setSpawn.send(BedrockProtocol.class);
     }
 
     public static void sendJavaGameEvent(final UserConnection user, final GameEventType event, final float value) {

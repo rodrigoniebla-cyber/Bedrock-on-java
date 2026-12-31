@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.vdurmont.semver4j.Semver;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.IntArrayTag;
@@ -217,7 +218,7 @@ public final class JoinPackets {
                 final GameType levelGameType = GameType.getByValue(wrapper.read(BedrockTypes.VAR_INT), GameType.Undefined); // level game type
                 final boolean hardcore = wrapper.read(Types.BOOLEAN); // hardcore
                 final Difficulty difficulty = Difficulty.getByValue(wrapper.read(BedrockTypes.VAR_INT), Difficulty.Unknown); // difficulty
-                wrapper.read(BedrockTypes.BLOCK_POSITION); // default spawn position
+                final BlockPosition worldSpawn = wrapper.read(BedrockTypes.BLOCK_POSITION); // default spawn position
                 wrapper.read(Types.BOOLEAN); // achievements disabled
                 final EditorWorldType editorWorldType = EditorWorldType.getByValue(wrapper.read(BedrockTypes.VAR_INT)); // world editor type
                 wrapper.read(Types.BOOLEAN); // created in world editor
@@ -367,6 +368,7 @@ public final class JoinPackets {
                 gameSession.setCommandsEnabled(commandsEnabled);
                 gameSession.setInventoryServerAuthoritative(inventoryServerAuthoritative);
                 gameSession.setBlockBreakingServerAuthoritative(blockBreakingServerAuthoritative);
+                gameSession.setWorldSpawn(worldSpawn);
 
                 final PlayerAbilities playerAbilities = new PlayerAbilities(entityUniqueId, (byte) playerPermission, (byte) CommandPermissionLevel.Any.getValue());
                 final ClientPlayerEntity clientPlayer = new ClientPlayerEntity(wrapper.user(), entityRuntimeId, wrapper.user().getProtocolInfo().getUuid(), playerAbilities);
@@ -614,6 +616,7 @@ public final class JoinPackets {
         joinGame.write(Types.BOOLEAN, false); // online mode
         joinGame.write(Types.BOOLEAN, false); // enforces secure chat
         joinGame.send(BedrockProtocol.class);
+        PacketFactory.sendJavaWorldSpawn(user);
 
         clientPlayer.createTeam();
         clientPlayer.sendInitialEntityData();

@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.vdurmont.semver4j.Semver;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.StoredObject;
@@ -51,6 +52,7 @@ public class GameSessionStorage extends StoredObject {
     private boolean commandsEnabled;
     private boolean inventoryServerAuthoritative;
     private boolean blockBreakingServerAuthoritative;
+    private BlockPosition worldSpawn = new BlockPosition(0, 64, 0);
 
     private boolean immutableWorld;
     private TextComponent deathMessage;
@@ -172,6 +174,15 @@ public class GameSessionStorage extends StoredObject {
 
     public void setInventoryServerAuthoritative(final boolean inventoryServerAuthoritative) {
         this.inventoryServerAuthoritative = inventoryServerAuthoritative;
+    }
+
+    public BlockPosition worldSpawn() {
+        return this.worldSpawn;
+    }
+
+    /** Bedrock often doesn't know the height yet, and sends a placeholder until it does. */
+    public void setWorldSpawn(final BlockPosition worldSpawn) {
+        this.worldSpawn = new BlockPosition(worldSpawn.x(), 64, worldSpawn.z());
     }
 
     public boolean isBlockBreakingServerAuthoritative() {

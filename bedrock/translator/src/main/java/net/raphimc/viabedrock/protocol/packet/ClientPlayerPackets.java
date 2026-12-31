@@ -98,6 +98,7 @@ public final class ClientPlayerPackets {
         PacketFactory.writeJavaSpawnInfo(respawn, chunks.getDimension(), clientPlayer.javaGameMode(), session.isFlatGenerator());
         respawn.write(Types.BYTE, (byte) (RespawnKeepFlag.ATTRIBUTE_MODIFIERS.getBit() | RespawnKeepFlag.ENTITY_DATA.getBit()));
         respawn.send(BedrockProtocol.class);
+        PacketFactory.sendJavaWorldSpawn(source.user());
         clientPlayer.sendInteractionRanges();
         clientPlayer.sendAttribute("minecraft:health");
         clientPlayer.setAbilities(clientPlayer.abilities());

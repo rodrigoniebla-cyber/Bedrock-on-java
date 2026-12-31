@@ -5,6 +5,7 @@
  */
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.viaversion.viafabricplus.util.bedrock.BedrockMining;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -186,7 +187,9 @@ public abstract class MixinMultiPlayerGameMode {
             && player.tickCount - this.viaFabricPlus$fastClickTick == 1;
         this.viaFabricPlus$clearMiningState();
         this.viaFabricPlus$miningUnderside = direction == Direction.DOWN && ProtocolTranslator.isBedrock();
-        if (!continuing && !this.isDestroying && player != null && !player.getAbilities().instabuild && ProtocolTranslator.isBedrock()) {
+        // Mods such as Baritone mine without the mouse. They call this again each tick
+        // and never reach the block if the first hit is held back.
+        if (!continuing && !this.isDestroying && BedrockMining.isMouse() && player != null && !player.getAbilities().instabuild && ProtocolTranslator.isBedrock()) {
             // On two-tick blocks the host can finish before an immediate release
             // arrives. Require held input next tick, never queue a delayed attack.
             final float speed = player.level().getBlockState(pos).getDestroyProgress(player, player.level(), pos);

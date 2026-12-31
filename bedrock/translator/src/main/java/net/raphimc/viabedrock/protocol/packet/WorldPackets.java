@@ -164,9 +164,9 @@ public final class WorldPackets {
 
             switch (type) {
                 case WorldSpawn -> {
-                    wrapper.write(Types.GLOBAL_POSITION, new GlobalBlockPosition(dimension.getKey(), compassPosition.x(), compassPosition.y(), compassPosition.z()));
-                    wrapper.write(Types.FLOAT, 0F); // yaw
-                    wrapper.write(Types.FLOAT, 0F); // pitch
+                    wrapper.cancel();
+                    wrapper.user().get(GameSessionStorage.class).setWorldSpawn(compassPosition);
+                    PacketFactory.sendJavaWorldSpawn(wrapper.user());
                 }
                 case PlayerRespawn -> wrapper.cancel();
                 default -> throw new IllegalStateException("Unhandled SpawnPositionType: " + type);
@@ -220,6 +220,7 @@ public final class WorldPackets {
             final int keepData = change.respawning() ? 0 : RespawnKeepFlag.ENTITY_DATA.getBit();
             wrapper.write(Types.BYTE, (byte) (RespawnKeepFlag.ATTRIBUTE_MODIFIERS.getBit() | keepData));
             wrapper.send(BedrockProtocol.class);
+            PacketFactory.sendJavaWorldSpawn(wrapper.user());
             if (change.respawning()) {
                 // Clearing the dead player's metadata also resets Java's skin layer mask.
                 // Restore only model customization, never the old zero health.

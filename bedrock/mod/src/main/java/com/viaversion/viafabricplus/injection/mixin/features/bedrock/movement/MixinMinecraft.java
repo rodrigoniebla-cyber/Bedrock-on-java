@@ -5,6 +5,8 @@
  */
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.viaversion.viafabricplus.util.bedrock.BedrockMining;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
@@ -104,4 +106,24 @@ public abstract class MixinMinecraft {
         }
         original.call(listener, packet);
     }
+    @WrapMethod(method = "startAttack")
+    private boolean markMouseStart(final Operation<Boolean> original) {
+        BedrockMining.setMouse(true);
+        try {
+            return original.call();
+        } finally {
+            BedrockMining.setMouse(false);
+        }
+    }
+
+    @WrapMethod(method = "continueAttack")
+    private void markMouseContinue(final boolean down, final Operation<Void> original) {
+        BedrockMining.setMouse(true);
+        try {
+            original.call(down);
+        } finally {
+            BedrockMining.setMouse(false);
+        }
+    }
+
 }
