@@ -367,6 +367,9 @@ public final class JoinPackets {
                 gameSession.setCommandsEnabled(commandsEnabled);
                 gameSession.setInventoryServerAuthoritative(inventoryServerAuthoritative);
                 gameSession.setBlockBreakingServerAuthoritative(blockBreakingServerAuthoritative);
+                RealmCheck.log(wrapper.user(), "joined: server version " + vanillaVersion + ", serverBreaking=" + blockBreakingServerAuthoritative + " serverInventory=" + inventoryServerAuthoritative
+                    + " rewind=" + rewindHistorySize + " hashedBlocks=" + hashedRuntimeBlockIds + " customBlocks=" + blockProperties.length + " role=" + playerPermission
+                    + " mode=" + playerGameType + "/" + levelGameType + " older engine copy=" + (ViaBedrock.class.getClassLoader() instanceof java.net.URLClassLoader));
 
                 final PlayerAbilities playerAbilities = new PlayerAbilities(entityUniqueId, (byte) playerPermission, (byte) CommandPermissionLevel.Any.getValue());
                 final ClientPlayerEntity clientPlayer = new ClientPlayerEntity(wrapper.user(), entityRuntimeId, wrapper.user().getProtocolInfo().getUuid(), playerAbilities);
@@ -542,6 +545,7 @@ public final class JoinPackets {
         final PacketWrapper setLocalPlayerAsInitialized = PacketWrapper.create(ServerboundBedrockPackets.SET_LOCAL_PLAYER_AS_INITIALIZED, user);
         setLocalPlayerAsInitialized.write(BedrockTypes.UNSIGNED_VAR_LONG, clientPlayer.runtimeId()); // entity runtime id
         setLocalPlayerAsInitialized.sendToServer(BedrockProtocol.class);
+        RealmCheck.state(user, "spawned");
     }
 
     private static void finishBedrockJoin(final UserConnection user) {

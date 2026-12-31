@@ -178,6 +178,7 @@ public class BedrockProtocol extends StatelessTransitionProtocol<ClientboundBedr
         user.put(new ResourcePackDownloadTracker());
         user.put(new BlobCache(user));
         user.put(new PacketSyncStorage(user));
+        user.put(new RealmCheck(user));
         user.put(new PrePlayPacketQueue(user));
         user.put(new WorldClockStorage());
         user.put(new ChannelStorage());

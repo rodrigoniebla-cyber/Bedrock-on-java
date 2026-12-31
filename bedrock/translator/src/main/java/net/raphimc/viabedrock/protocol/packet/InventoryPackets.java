@@ -150,6 +150,7 @@ public final class InventoryPackets {
             }
             final BlockPosition position = wrapper.read(BedrockTypes.BLOCK_POSITION); // position
             final long entityUniqueId = wrapper.read(BedrockTypes.VAR_LONG); // entity unique id
+            RealmCheck.log(wrapper.user(), "server opened " + type + ", screenOpen=" + inventoryTracker.isAnyScreenOpen());
 
             if (inventoryTracker.isAnyScreenOpen()) {
                 ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Server tried to open container while another container is open");

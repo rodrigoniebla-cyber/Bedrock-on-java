@@ -222,6 +222,7 @@ public final class ClientPlayerPackets {
             }
         });
         protocol.registerClientbound(ClientboundBedrockPackets.CORRECT_PLAYER_MOVE_PREDICTION, ClientboundPackets26_4.PLAYER_POSITION, wrapper -> {
+            RealmCheck.correction(wrapper.user());
             final byte rawRewindType = wrapper.read(Types.BYTE); // rewind type
             final RewindType rewindType = RewindType.getByValue(rawRewindType);
             if (rewindType == null) {
@@ -410,6 +411,7 @@ public final class ClientPlayerPackets {
 
             if (isClientPlayer) {
                 clientPlayer.setGameType(gameType);
+                RealmCheck.state(wrapper.user(), "server changed the game mode");
             }
 
             wrapper.write(Types.PROFILE_ACTIONS_ENUM1_21_4, BitSets.create(8, PlayerInfoUpdateAction.UPDATE_GAME_MODE)); // actions
@@ -433,6 +435,7 @@ public final class ClientPlayerPackets {
             wrapper.read(Types.BOOLEAN); // no player vs mobs
             wrapper.read(Types.BOOLEAN); // no mobs vs player
             wrapper.user().get(GameSessionStorage.class).setImmutableWorld(wrapper.read(Types.BOOLEAN)); // immutable world
+            RealmCheck.state(wrapper.user(), "server sent world settings");
             wrapper.read(Types.BOOLEAN); // show name tags
             wrapper.read(Types.BOOLEAN); // auto jump
         });
@@ -500,8 +503,12 @@ public final class ClientPlayerPackets {
             final int sequence = wrapper.read(Types.VAR_INT); // sequence number
 
             final boolean isMining = action == PlayerActionAction.START_DESTROY_BLOCK || action == PlayerActionAction.ABORT_DESTROY_BLOCK || action == PlayerActionAction.STOP_DESTROY_BLOCK || action == PlayerActionAction.CHANGE_DESTROY_DIRECTION;
+            if (isMining) {
+                RealmCheck.action(wrapper.user(), "BREAK " + action, position);
+            }
             if (isMining && (clientPlayer.isDead() || gameSession.isImmutableWorld() || !clientPlayer.abilities().getBooleanValue(AbilitiesIndex.Mine))) {
                 // TODO: Prevent breaking and cancel any packets that would be sent (swing, player action)
+                RealmCheck.log(wrapper.user(), "REFUSED by the mod");
                 PacketFactory.sendJavaBlockUpdate(wrapper.user(), position, chunkTracker.getJavaBlockState(position));
                 PacketFactory.sendJavaBlockChangedAck(wrapper.user(), sequence);
                 return;

@@ -89,6 +89,9 @@ public final class WorldPackets {
             wrapper.cancel();
             return;
         }
+        if (layer == 0) {
+            RealmCheck.blockUpdate(wrapper.user(), position, blockState);
+        }
 
         final BlockPlacementPredictionTracker predictionTracker = wrapper.user().get(BlockPlacementPredictionTracker.class);
         final boolean authoritativeAir = blockState == chunkTracker.bedrockAirId();
@@ -479,6 +482,9 @@ public final class WorldPackets {
             boolean predictionConfirmed = false;
             for (int layer = 0; layer < blockUpdatesArray.length; layer++) {
                 for (BlockChangeEntry entry : blockUpdatesArray[layer]) {
+                    if (layer == 0) {
+                        RealmCheck.blockUpdate(wrapper.user(), entry.position(), entry.blockState());
+                    }
                     final BlockPlacementPredictionTracker predictionTracker = wrapper.user().get(BlockPlacementPredictionTracker.class);
                     final boolean authoritativeAir = entry.blockState() == chunkTracker.bedrockAirId();
                     final boolean suppressBreakingReassertion = layer == 0

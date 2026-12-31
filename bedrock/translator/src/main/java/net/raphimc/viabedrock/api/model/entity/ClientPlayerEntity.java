@@ -759,6 +759,11 @@ public class ClientPlayerEntity extends PlayerEntity {
         return this.deadOnJoin && this.isDead();
     }
 
+    public String realmCheckState() {
+        return "spawned=" + this.initiallySpawned + " changingDimension=" + (this.dimensionChangeInfo != null)
+            + " waitingForPosition=" + this.waitingForPositionSync + " unloadedChunk=" + this.wasInsideUnloadedChunk;
+    }
+
     public boolean isInitiallySpawned() {
         return this.initiallySpawned;
     }

@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import net.raphimc.viabedrock.protocol.storage.RealmCheck;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -250,6 +251,9 @@ public final class InteractionPackets {
 
             final int sequence = wrapper.read(Types.VAR_INT);
 
+            if (hand == InteractionHand.MAIN_HAND) {
+                RealmCheck.action(wrapper.user(), "USE", position);
+            }
             // A held placement can already be queued when a death arrives. Acknowledge
             // the Java sequence without starting a new Bedrock transaction while dead.
             final Integer buildSequence = wrapper.user().getChannel().attr(BlockPlacementPredictionTracker.BUILD_SWING_SEQUENCE).getAndSet(null);

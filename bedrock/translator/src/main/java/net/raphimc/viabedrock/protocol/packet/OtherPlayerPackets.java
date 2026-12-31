@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import net.raphimc.viabedrock.protocol.storage.RealmCheck;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
@@ -236,10 +237,12 @@ public final class OtherPlayerPackets {
             final Entity entity = entityTracker.getEntityByUid(abilities.entityUniqueId());
             if (entity instanceof ClientPlayerEntity clientPlayer) {
                 clientPlayer.setAbilities(abilities, wrapper);
+                RealmCheck.state(wrapper.user(), "server sent permissions");
             } else if (entity instanceof PlayerEntity player) {
                 player.setAbilities(abilities);
                 wrapper.cancel();
             } else {
+                RealmCheck.log(wrapper.user(), "server sent permissions for an unknown player, role=" + abilities.playerPermission());
                 wrapper.cancel();
             }
         });
