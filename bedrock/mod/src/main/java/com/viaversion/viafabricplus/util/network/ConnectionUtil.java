@@ -21,6 +21,8 @@
 
 package com.viaversion.viafabricplus.util.network;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import com.viaversion.viafabricplus.features.rendering.ShaderDisabler.ConnectionType;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viafabricplus.injection.access.core.bedrock.IServerAddress;
@@ -100,7 +102,7 @@ public final class ConnectionUtil {
     }
 
     private static void connectRealm(final long id, final String name, final ServerAddress address, final int protocol) {
-        final ServerData entry = SaveManager.INSTANCE.realmPacks().entry(id, name, address.getHost());
+        final ServerData entry = SaveManager.INSTANCE.realmPacks().entry(id, name, "realm-" + id + ".bedrock");
         connectBedrock(entry, address, protocol, true, null);
     }
 
@@ -153,9 +155,17 @@ public final class ConnectionUtil {
         connectNetherNet(name, serverAddress, bedrockWireProtocol, useBedrockAccount, clientHostedNonce);
     }
 
+    /**
+     * The address of a Realm or a friend's world is different each time it is opened. Mods which keep something
+     * per server, such as maps, need a name that stays the same. The connection itself uses the real address.
+     */
+    static String worldId(final String name) {
+        return "world-" + UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)) + ".bedrock";
+    }
+
     private static void connectNetherNet(final String name, final ServerAddress serverAddress, final int bedrockWireProtocol,
                                          final boolean useBedrockAccount, final String clientHostedNonce) {
-        final ServerData entry = new ServerData(name, serverAddress.getHost(), ServerData.Type.OTHER);
+        final ServerData entry = new ServerData(name, worldId(name), ServerData.Type.OTHER);
         connectBedrock(entry, serverAddress, bedrockWireProtocol, useBedrockAccount, clientHostedNonce);
     }
 
