@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter;
 
+import net.raphimc.viabedrock.api.model.entity.PlayerEntity;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
@@ -73,6 +74,11 @@ public final class EntityMetadataRewriter {
         return baby && scale == 0.5F && usesJavaBabyFlag(type) ? 1F : scale;
     }
 
+    /** Java shows a used item by hand: 1 is the main hand, 3 the offhand. */
+    static byte useFlags(final boolean using, final boolean blocking, final boolean mainHandShield) {
+        return (byte) (using || blocking && mainHandShield ? 1 : blocking ? 3 : 0);
+    }
+
     public static boolean rewrite(final UserConnection user, final Entity entity, final ActorDataIds id, final EntityData entityData, final List<EntityData> javaEntityData) {
         final EntityTracker entityTracker = user.get(EntityTracker.class);
 
@@ -117,6 +123,12 @@ public final class EntityMetadataRewriter {
                         javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.LIVING_ENTITY_FLAGS),
                             VersionedTypes.V26_4.entityDataTypes().byteType, (byte) (skeletonUsingItem ? 1 : 0)));
                     }
+                }
+
+                if (entity instanceof PlayerEntity player && player != entityTracker.getClientPlayer()) {
+                    javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.LIVING_ENTITY_FLAGS),
+                        VersionedTypes.V26_4.entityDataTypes().byteType,
+                        useFlags(bedrockFlags.contains(ActorFlags.USINGITEM), bedrockFlags.contains(ActorFlags.BLOCKING), player.hasShieldInMainHand())));
                 }
 
                 if (entity.javaType().is(EntityTypes26_4.GHAST)) {

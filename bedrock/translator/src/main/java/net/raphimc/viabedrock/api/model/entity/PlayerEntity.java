@@ -17,6 +17,8 @@
  */
 package net.raphimc.viabedrock.api.model.entity;
 
+import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
+import net.raphimc.viabedrock.protocol.model.BedrockItem;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
@@ -48,6 +50,7 @@ public class PlayerEntity extends LivingEntity {
 
     protected PlayerAbilities abilities;
     private BlockPosition sleepingPosition;
+    private boolean shieldInMainHand;
 
     // Bed position and the high flag word can arrive in either order in the same update.
     void updateSleepingPose(final List<EntityData> output) {
@@ -159,6 +162,14 @@ public class PlayerEntity extends LivingEntity {
             case "minecraft:player.hunger", "minecraft:player.saturation", "minecraft:player.experience", "minecraft:player.level", "minecraft:player.exhaustion" -> true; // Ignore for non client player entities
             default -> super.translateAttribute(attribute, javaAttributes, attributeCount, javaEntityData);
         };
+    }
+
+    public boolean hasShieldInMainHand() {
+        return this.shieldInMainHand;
+    }
+
+    public void setMainHandItem(final BedrockItem item) {
+        this.shieldInMainHand = "minecraft:shield".equals(this.user.get(ItemRewriter.class).getItems().inverse().get(item.identifier()));
     }
 
 }

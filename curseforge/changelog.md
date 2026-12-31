@@ -1,3 +1,10 @@
+## 1.6.1
+
+- Eating or drinking several in a row no longer skips one or pulls you back while you walk
+- Raising a shield with right-click now blocks in Bedrock worlds, where only sneaking did
+- Other players are seen eating, drinking, blocking and drawing bows
+- Item cooldowns from the server show up, and crumbs have the look of the item instead of stone
+
 ## 1.6.0
 
 - The smithing table, stonecutter, grindstone, loom, cartography table, beacon, crafter and lectern work in Bedrock worlds

@@ -5,6 +5,8 @@
  */
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.viaversion.viafabricplus.util.bedrock.BedrockShield;
+import org.spongepowered.asm.mixin.Unique;
 import com.viaversion.viafabricplus.util.bedrock.BedrockMining;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -37,6 +39,12 @@ public abstract class MixinMinecraft {
 
     @Shadow
     private int rightClickDelay;
+
+    @Unique
+    private int viaFabricPlus$useWaitTicks;
+
+    @Unique
+    private int viaFabricPlus$usedSlot;
 
     @WrapOperation(method = {"startAttack", "continueAttack"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private void markBlockMiningSwing(final ClientPacketListener listener, final Packet<?> packet, final Operation<Void> original) {
@@ -78,7 +86,8 @@ public abstract class MixinMinecraft {
             final var stack = this.player.getUseItem();
             // Match LocalPlayer's movement input for every active use, including a drawn bow.
             // ViaBedrock scales the move vector and keeps the raw key vector unchanged.
-            final boolean usingItem = this.player.isUsingItem() && !this.player.isPassenger();
+            final boolean raisingShield = BedrockShield.isRaised(this.player);
+            final boolean usingItem = this.player.isUsingItem() && !this.player.isPassenger() && !raisingShield;
             final float useSpeed = usingItem ? stack.getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT).speedMultiplier() : 1F;
             if (usingItem && this.player.getUseItemRemainingTicks() <= 0
                 && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK)) {
@@ -86,10 +95,15 @@ public abstract class MixinMinecraft {
                 // the local slowdown and animation. The server still owns the stack and effects.
                 this.player.stopUsingItem();
                 this.rightClickDelay = Math.max(this.rightClickDelay, 4);
+                // The next use names the held stack, and the server refuses it with the amount from before this one.
+                this.viaFabricPlus$useWaitTicks = 40;
+                this.viaFabricPlus$usedSlot = this.player.getInventory().getSelectedSlot();
+            } else if (this.viaFabricPlus$useWaitTicks > 0) {
+                this.viaFabricPlus$useWaitTicks--;
             }
             final float[] snapshot = {this.player.isSwimming() ? 1 : 0, this.player.isInWater() || this.player.isInLava() ? 1 : 0,
                 (float) velocity.x(), (float) velocity.y(), (float) velocity.z(),
-                this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0, useSpeed};
+                this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0, useSpeed, raisingShield ? 1 : 0};
             final double[] riderPosition = this.player.isPassenger()
                 ? new double[]{this.player.getX(), this.player.getY(), this.player.getZ()} : null;
             final var vehicle = this.player.getVehicle();
@@ -106,6 +120,20 @@ public abstract class MixinMinecraft {
         }
         original.call(listener, packet);
     }
+    @WrapMethod(method = "startUseItem")
+    private void waitForServerToFinishUse(final Operation<Void> original) {
+        if (this.viaFabricPlus$useWaitTicks > 0 && this.player != null) {
+            final var connection = this.player.connection.getConnection();
+            if (ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())
+                && this.player.getInventory().getSelectedSlot() == this.viaFabricPlus$usedSlot
+                && connection.channel.attr(PlayerFluidInput.USE_COMPLETED).get() == null) {
+                return;
+            }
+            this.viaFabricPlus$useWaitTicks = 0;
+        }
+        original.call();
+    }
+
     @WrapMethod(method = "startAttack")
     private boolean markMouseStart(final Operation<Boolean> original) {
         BedrockMining.setMouse(true);

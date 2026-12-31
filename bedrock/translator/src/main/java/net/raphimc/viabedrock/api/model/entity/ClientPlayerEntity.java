@@ -107,6 +107,7 @@ public class ClientPlayerEntity extends PlayerEntity {
     private double sneakingSpeed = 0.3D;
     private boolean sprinting;
     private boolean consuming;
+    private boolean raisingShield;
     private boolean gliding;
 
     // Riding
@@ -878,6 +879,14 @@ public class ClientPlayerEntity extends PlayerEntity {
 
     public void setSneaking(final boolean sneaking) {
         this.sneaking = sneaking;
+    }
+
+    public boolean isRaisingShield() {
+        return this.raisingShield;
+    }
+
+    public void setRaisingShield(final boolean raisingShield) {
+        this.raisingShield = raisingShield;
     }
 
     public void setConsuming(final boolean consuming) {

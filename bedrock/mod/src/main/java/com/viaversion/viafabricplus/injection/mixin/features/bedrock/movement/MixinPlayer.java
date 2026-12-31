@@ -21,6 +21,8 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.viaversion.viafabricplus.util.bedrock.BedrockShield;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -60,12 +62,17 @@ public abstract class MixinPlayer extends MixinLivingEntity {
     @ModifyArg(method = "canFallAtLeast", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/level/Level;noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z"), index = 1)
     private AABB retainBedrockHeelSupport(final AABB probe) {
-        if ((Object) this instanceof LocalPlayer player && player.onGround() && player.isShiftKeyDown()
+        if ((Object) this instanceof LocalPlayer player && player.onGround() && (player.isShiftKeyDown() || BedrockShield.isRaised(player))
             && !player.isPassenger() && !player.getAbilities().flying && !player.isInWater() && !player.isInLava()
             && ProtocolTranslator.isBedrock()) {
             return BedrockBridge.sneakSupportProbe(probe);
         }
         return probe;
+    }
+
+    @ModifyReturnValue(method = "isStayingOnGroundSurface", at = @At("RETURN"))
+    private boolean stayOnEdgeWithBedrockShield(final boolean staying) {
+        return staying || (Object) this instanceof LocalPlayer player && BedrockShield.isRaised(player);
     }
 
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)

@@ -829,10 +829,13 @@ public final class ClientPlayerPackets {
             if (movementInput.contains(InputFlag.RIGHT)) {
                 clientPlayer.addAuthInputData(PlayerAuthInputData.Right);
             }
+            // Bedrock has no key to raise a shield, players do it by sneaking.
+            clientPlayer.setRaisingShield(fluid != null && fluid.raisingShield());
+            final boolean sneaking = clientPlayer.inputFlags().contains(InputFlag.SHIFT) || clientPlayer.isRaisingShield();
             clientPlayer.authInputData().addAll(verticalMovementInput(
                 clientPlayer.abilities().getBooleanValue(AbilitiesIndex.Flying),
                 movementInput.contains(InputFlag.JUMP),
-                clientPlayer.inputFlags().contains(InputFlag.SHIFT),
+                sneaking,
                 clientPlayer.isOnClimbable(),
                 clientPlayer.horizontalCollision(),
                 positionDelta.y()
@@ -849,11 +852,11 @@ public final class ClientPlayerPackets {
             if (prevMovementInput.contains(InputFlag.JUMP) && !movementInput.contains(InputFlag.JUMP)) {
                 clientPlayer.addAuthInputData(PlayerAuthInputData.JumpReleasedRaw);
             }
-            if (clientPlayer.inputFlags().contains(InputFlag.SHIFT) && !prevInputFlags.contains(InputFlag.SHIFT)) {
+            if (sneaking && !clientPlayer.isSneaking()) {
                 clientPlayer.setSneaking(true);
                 clientPlayer.addAuthInputData(PlayerAuthInputData.SneakPressedRaw, PlayerAuthInputData.StartSneaking);
             }
-            if (prevInputFlags.contains(InputFlag.SHIFT) && !clientPlayer.inputFlags().contains(InputFlag.SHIFT)) {
+            if (!sneaking && clientPlayer.isSneaking()) {
                 clientPlayer.setSneaking(false);
                 clientPlayer.addAuthInputData(PlayerAuthInputData.SneakReleasedRaw, PlayerAuthInputData.StopSneaking);
             }

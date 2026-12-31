@@ -149,6 +149,7 @@ public final class OtherPlayerPackets {
             setEquipment.write(VersionedTypes.V26_4.item, itemRewriter.javaItem(item)); // item
             setEquipment.send(BedrockProtocol.class);
 
+            entity.setMainHandItem(item);
             entity.sendInitialEntityData();
             entity.updateEntityData(entityData);
         });

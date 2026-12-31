@@ -21,6 +21,9 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.viaversion.viafabricplus.util.bedrock.BedrockShield;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -235,6 +238,15 @@ public abstract class MixinLocalPlayer {
         }
         return !BedrockTerrain.slowingForSneak(instance)
             && this.isSprintingPossible(allowedInShallowWater || instance.isSwimming() || instance.onGround());
+    }
+
+    @WrapMethod(method = "itemUseSpeedMultiplier")
+    private float moveLikeSneakingWithShield(final Operation<Float> original) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        if (!BedrockShield.isRaised(player)) {
+            return original.call();
+        }
+        return player.isMovingSlowly() ? 1F : (float) player.getAttributeValue(Attributes.SNEAKING_SPEED);
     }
 
 }

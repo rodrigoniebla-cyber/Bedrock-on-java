@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh <work folder> <edition-switch jar> <Minecraft version>: installs the jar like a player would and joins a Java server.
 # Then, without a restart, it switches to Bedrock, joins the Bedrock server from the same-network list, checks crafting, the chest, a bundle, the stonecutter,
-# joining again and
+# joining again, eating and
 # movement under uneven lag, and switches back to the Java server. Ends with PASS or FAIL. Look at the pictures too.
 # EXTRA_MODS="a.jar b.jar" adds more mods, and RULES='"some_mod":"BOTH"' sets when they are on.
 HERE=$(cd "$(dirname "$0")" && pwd); W=$(cd "$1" && pwd); JAR=$(realpath "$2"); V=$3; cd "$W"; export DISPLAY=:77 XDG_RUNTIME_DIR="$W/xdg"; mkdir -p -m 700 xdg
@@ -54,6 +54,8 @@ srv "setblock 2 101 3 air"; sleep .3; srv "setblock 2 101 3 stonecutter_block"; 
 clk 766 276; clk 532 494; xdotool key e; sleep .8; check "the stonecutter used one stone" "$(has stone 8)" yes
 srv "clear Tester"; sleep .4; srv "give Tester bundle 1"; sleep .4; srv "give Tester diamond 5"; sleep .8; xdotool key e; sleep 1; clk 532 494; clk 496 494; xdotool key e; sleep .6
 leave; joinBedrock rejoined.png "joined again"; xdotool key e; sleep 1; clk 496 494 3; clk 568 494; import -window root rejoinbundle.png; xdotool key e; sleep .6; check "the bundle kept its items" "$(inSlot diamond 5 2)" yes
+srv "clear Tester"; srv "tp Tester 10.5 101 -49 0 0"; sleep .8; srv "give Tester golden_apple 9"; sleep 1; xdotool key 1; sleep .3; xdotool keydown w mousedown 3; sleep 6.2; xdotool mouseup 3 keyup w; sleep 1
+import -window root eating.png; check "ate three apples in a row while walking" "$(has golden_apple 6)" yes
 srv "tp Tester 10.5 101 -49 0 0"; sleep 2; L=$(wc -l < client.log); xdotool keydown Control_L keydown w keydown space; sleep 9; xdotool keyup space keyup w keyup Control_L; sleep 1.5
 tail -n +$L client.log | grep METER > move.txt; check "times pulled back while moving" "$(grep -c pull move.txt)" 0
 Z=$(grep ' at ' move.txt | tail -1 | grep -oE '[-0-9.E]+\)$' | tr -d ')'); check "actually moved" "$(python3 -I -c "print(float('${Z:--49}') > -30)")" True

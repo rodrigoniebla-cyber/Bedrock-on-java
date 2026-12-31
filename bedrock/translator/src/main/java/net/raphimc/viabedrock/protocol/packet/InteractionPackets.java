@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import net.raphimc.viabedrock.api.model.container.LecternContainer;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
@@ -69,6 +70,9 @@ public final class InteractionPackets {
         final InventoryContainer inventory = wrapper.user().get(InventoryTracker.class).getInventoryContainer();
 
         if (action == PlayerActionAction.RELEASE_USE_ITEM) {
+            if (wrapper.user().get(EntityTracker.class).getClientPlayer().isRaisingShield()) {
+                return true; // Bedrock lowers it when the player stops sneaking
+            }
             final BedrockInventoryTransaction transaction = new BedrockInventoryTransaction(
                 0,
                 null,
@@ -117,6 +121,13 @@ public final class InteractionPackets {
         return true;
     }
 
+    static String javaCooldownGroup(final String category) {
+        return switch (category) {
+            case "chorusfruit" -> "minecraft:chorus_fruit";
+            default -> category.contains(":") ? category : "minecraft:" + category;
+        };
+    }
+
     static List<InventoryActionData> hotbarDrop(final int slot, final BedrockItem held, final boolean wholeStack) {
         final BedrockItem dropped = held.copy();
         final BedrockItem remaining;
@@ -142,7 +153,16 @@ public final class InteractionPackets {
     }
 
     public static void register(final BedrockProtocol protocol) {
-        // TODO: Track when the player start using item and send the StartUsingItem input data to the server.
+        protocol.registerClientbound(ClientboundBedrockPackets.COMPLETED_USING_ITEM, null, wrapper -> {
+            wrapper.cancel();
+            wrapper.user().getChannel().attr(PlayerFluidInput.USE_COMPLETED).set(true);
+        });
+        protocol.registerClientbound(ClientboundBedrockPackets.PLAYER_START_ITEM_COOLDOWN, ClientboundPackets26_4.COOLDOWN, wrapper -> {
+            final String category = wrapper.read(BedrockTypes.STRING); // item category
+            final int duration = wrapper.read(BedrockTypes.VAR_INT); // duration ticks
+            wrapper.write(Types.STRING, javaCooldownGroup(category)); // cooldown group
+            wrapper.write(Types.VAR_INT, Math.max(0, duration)); // duration
+        });
         protocol.registerServerbound(ServerboundPackets26_3.USE_ITEM, ServerboundBedrockPackets.INVENTORY_TRANSACTION, wrapper -> {
             final EntityTracker entityTracker = wrapper.user().get(EntityTracker.class);
             final InventoryContainer inventoryContainer = wrapper.user().get(InventoryTracker.class).getInventoryContainer();
@@ -164,6 +184,7 @@ public final class InteractionPackets {
                 wrapper.cancel();
                 return;
             }
+            wrapper.user().getChannel().attr(PlayerFluidInput.USE_COMPLETED).set(null);
 
             final FluidItemHit placement = FluidItemHit.forSequence(wrapper.user().getChannel().attr(FluidItemHit.HIT).getAndSet(null), sequence);
             final ItemRewriter items = wrapper.user().get(ItemRewriter.class);
