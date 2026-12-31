@@ -20,6 +20,14 @@ import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.UUID;
+import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.viaversion.api.minecraft.HolderSet;
+import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +37,19 @@ import java.util.Set;
 public final class CraftingRecipeStorage extends StoredObject {
 
     private static final int WILDCARD_AUX_VALUE = 32767;
+    /** Bedrock identifies its built-in recipes by a fixed id. */
+    public static final String EXTEND_MAP = "8b36268c-1829-483c-a0f1-993b7156a8f2";
+    public static final String CLONE_MAP = "442d85ed-8272-4543-a6f1-418f90ded05d";
+    public static final String LOCK_MAP = "602234e4-cac1-4353-8bb7-b1ebff70024b";
 
     private final BedrockRecipeBook book = new BedrockRecipeBook(this);
     private final Map<Integer, Recipe> recipes = new LinkedHashMap<>();
     private Map<Integer, String> identifiers = Map.of();
+    private final Map<Integer, Smithing> smithing = new LinkedHashMap<>();
+    private final Map<String, Integer> multiRecipes = new HashMap<>();
+    private final Map<String, String> trimPatterns = new HashMap<>();
+    private final Map<String, String> trimMaterials = new HashMap<>();
+    private List<Cut> cuts = List.of();
 
     public CraftingRecipeStorage(final UserConnection user) {
         super(user);
@@ -50,6 +67,94 @@ public final class CraftingRecipeStorage extends StoredObject {
         final ItemRewriter items = this.user().get(ItemRewriter.class);
         this.read(wrapper, items.itemType(), items.getItems().inverse());
         this.book.sync();
+        this.sendJavaStationRecipes(items);
+    }
+
+    /** Java needs these to know what fits into a smithing table and which buttons a stonecutter has. */
+    private void sendJavaStationRecipes(final ItemRewriter items) {
+        this.cuts = new ArrayList<>();
+        for (Recipe recipe : this.recipes.values()) {
+            if (recipe.station().equals("stonecutter") && recipe.ingredients().size() == 1 && !items.javaItem(recipe.output().copy()).isEmpty()) {
+                final int[] inputs = BedrockRecipeBook.choices(items, recipe.ingredients().get(0));
+                if (inputs.length != 0) {
+                    this.cuts.add(new Cut(recipe.networkId(), recipe.output(), inputs));
+                }
+            }
+        }
+
+        final PacketWrapper updateRecipes = PacketWrapper.create(ClientboundPackets26_4.UPDATE_RECIPES, this.user());
+        updateRecipes.write(Types.VAR_INT, 3); // item sets
+        for (int slot = 0; slot < 3; slot++) {
+            final Set<Integer> accepted = new LinkedHashSet<>();
+            for (Smithing recipe : this.smithing.values()) {
+                for (int id : BedrockRecipeBook.choices(items, recipe.ingredient(slot))) {
+                    accepted.add(id);
+                }
+            }
+            updateRecipes.write(Types.STRING, "minecraft:smithing_" + (slot == 0 ? "template" : slot == 1 ? "base" : "addition")); // name
+            updateRecipes.write(Types.VAR_INT_ARRAY_PRIMITIVE, accepted.stream().mapToInt(Integer::intValue).toArray()); // items
+        }
+        updateRecipes.write(Types.VAR_INT, this.cuts.size()); // stonecutter recipes
+        for (Cut cut : this.cuts) {
+            updateRecipes.write(Types.HOLDER_SET, HolderSet.of(cut.javaInputs())); // ingredient
+            updateRecipes.write(Types.VAR_INT, 5); // item stack template
+            updateRecipes.write(VersionedTypes.V26_4.itemTemplate(), items.javaItem(cut.output().copy())); // result
+        }
+        updateRecipes.send(BedrockProtocol.class);
+    }
+
+    public void readTrims(final PacketWrapper wrapper) {
+        final int patterns = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
+        for (int i = 0; i < patterns; i++) {
+            final String item = wrapper.read(BedrockTypes.STRING);
+            this.trimPatterns.put(item, wrapper.read(BedrockTypes.STRING));
+        }
+        final int materials = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
+        for (int i = 0; i < materials; i++) {
+            final String material = wrapper.read(BedrockTypes.STRING);
+            wrapper.read(BedrockTypes.STRING); // color
+            this.trimMaterials.put(wrapper.read(BedrockTypes.STRING), material);
+        }
+    }
+
+    /** @return the network id or 0 if the server doesn't have the recipe */
+    public int multiRecipe(final String uuid) {
+        return this.multiRecipes.getOrDefault(uuid, 0);
+    }
+
+    public List<Cut> stonecutting(final int javaInput) {
+        return this.cuts.stream().filter(cut -> Arrays.stream(cut.javaInputs()).anyMatch(id -> id == javaInput)).toList();
+    }
+
+    public boolean acceptsSmithing(final int slot, final BedrockItem item) {
+        return this.smithing.values().stream().anyMatch(recipe -> this.matches(recipe.ingredient(slot), item));
+    }
+
+    public SmithingMatch findSmithing(final BedrockItem template, final BedrockItem base, final BedrockItem addition) {
+        for (Smithing recipe : this.smithing.values()) {
+            if (template.isEmpty() || base.isEmpty() || addition.isEmpty() || !this.matches(recipe.template(), template)
+                || !this.matches(recipe.base(), base) || !this.matches(recipe.addition(), addition)) {
+                continue;
+            }
+            final CompoundTag tag = base.tag() != null ? base.tag().copy() : new CompoundTag();
+            final BedrockItem result;
+            if (recipe.output() != null) {
+                result = recipe.output().copy(); // an upgrade keeps enchantments, name and damage
+            } else {
+                final CompoundTag trim = new CompoundTag();
+                trim.putString("Material", this.trimMaterials.getOrDefault(this.identifiers.get(addition.identifier()), ""));
+                trim.putString("Pattern", this.trimPatterns.getOrDefault(this.identifiers.get(template.identifier()), ""));
+                if (trim.equals(tag.get("Trim"))) {
+                    return null;
+                }
+                tag.put("Trim", trim);
+                result = base.copy();
+            }
+            result.setTag(tag.isEmpty() ? null : tag);
+            result.setAmount(1);
+            return new SmithingMatch(recipe.networkId(), result);
+        }
+        return null;
     }
 
     void read(final PacketWrapper wrapper, final Type<BedrockItem> itemType, final Map<Integer, String> identifiers) {
@@ -64,12 +169,18 @@ public final class CraftingRecipeStorage extends StoredObject {
         for (int i = 0; i < shapelessCount; i++) {
             batch.add(this.readShapeless(wrapper, itemType));
         }
-        this.readOtherRecipes(wrapper, itemType);
+        final Map<Integer, Smithing> smithing = new LinkedHashMap<>();
+        final Map<String, Integer> multiRecipes = new HashMap<>();
+        this.readOtherRecipes(wrapper, itemType, smithing, multiRecipes);
         if (wrapper.read(Types.BOOLEAN)) {
             this.recipes.clear();
+            this.smithing.clear();
+            this.multiRecipes.clear();
             this.book.resetChoices();
         }
         this.identifiers = identifiers;
+        this.smithing.putAll(smithing);
+        this.multiRecipes.putAll(multiRecipes);
         for (Recipe recipe : batch) {
             this.recipes.put(recipe.networkId(), recipe);
         }
@@ -77,12 +188,12 @@ public final class CraftingRecipeStorage extends StoredObject {
 
     // Decode the non-grid lists to reach cleanRecipes without treating chemistry,
     // smithing or brewing recipes as valid crafting table inputs.
-    private void readOtherRecipes(final PacketWrapper wrapper, final Type<BedrockItem> itemType) {
+    private void readOtherRecipes(final PacketWrapper wrapper, final Type<BedrockItem> itemType,
+                                  final Map<Integer, Smithing> smithing, final Map<String, Integer> multiRecipes) {
         final int multi = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
         for (int i = 0; i < multi; i++) {
-            wrapper.read(BedrockTypes.LONG_LE);
-            wrapper.read(BedrockTypes.LONG_LE);
-            wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
+            final UUID uuid = new UUID(wrapper.read(BedrockTypes.LONG_LE), wrapper.read(BedrockTypes.LONG_LE));
+            multiRecipes.put(uuid.toString(), wrapper.read(BedrockTypes.UNSIGNED_VAR_INT));
         }
         for (int group = 0; group < 2; group++) { // user and chemistry shapeless
             final int count = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
@@ -94,8 +205,8 @@ public final class CraftingRecipeStorage extends StoredObject {
         for (int i = 0; i < chemistry; i++) {
             this.readShaped(wrapper, itemType);
         }
-        this.readSmithing(wrapper, itemType, true);
-        this.readSmithing(wrapper, itemType, false);
+        this.readSmithing(wrapper, itemType, smithing, true);
+        this.readSmithing(wrapper, itemType, smithing, false);
         readMixes(wrapper, 6); // potion mix: input, reagent and output with metadata
         readMixes(wrapper, 3); // container mix: three item ids
         final int reducers = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
@@ -105,18 +216,17 @@ public final class CraftingRecipeStorage extends StoredObject {
         }
     }
 
-    private void readSmithing(final PacketWrapper wrapper, final Type<BedrockItem> itemType, final boolean transform) {
+    private void readSmithing(final PacketWrapper wrapper, final Type<BedrockItem> itemType, final Map<Integer, Smithing> smithing, final boolean transform) {
         final int count = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
         for (int i = 0; i < count; i++) {
             wrapper.read(BedrockTypes.STRING);
-            this.readIngredient(wrapper); // template
-            this.readIngredient(wrapper); // base
-            this.readIngredient(wrapper); // addition
-            if (transform) {
-                wrapper.read(itemType);
-            }
-            wrapper.read(BedrockTypes.STRING);
-            wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
+            final Ingredient template = this.readIngredient(wrapper);
+            final Ingredient base = this.readIngredient(wrapper);
+            final Ingredient addition = this.readIngredient(wrapper);
+            final BedrockItem output = transform ? wrapper.read(itemType) : null;
+            wrapper.read(BedrockTypes.STRING); // station
+            final int networkId = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
+            smithing.put(networkId, new Smithing(networkId, template, base, addition, output));
         }
     }
 
@@ -408,6 +518,19 @@ public final class CraftingRecipeStorage extends StoredObject {
 
     record Recipe(int networkId, String name, String station, int unlock, int width, int height, List<Ingredient> ingredients,
                   BedrockItem output, boolean shaped, boolean assumeSymmetry) {
+    }
+
+    /** @param output the upgraded item, or null if the recipe adds a trim */
+    private record Smithing(int networkId, Ingredient template, Ingredient base, Ingredient addition, BedrockItem output) {
+        Ingredient ingredient(final int slot) {
+            return slot == 0 ? this.template : slot == 1 ? this.base : this.addition;
+        }
+    }
+
+    public record SmithingMatch(int networkId, BedrockItem result) {
+    }
+
+    public record Cut(int networkId, BedrockItem output, int[] javaInputs) {
     }
 
     public record ConsumedSlot(int slot, int count) {

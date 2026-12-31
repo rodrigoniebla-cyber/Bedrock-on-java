@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import net.raphimc.viabedrock.api.model.container.LecternContainer;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -304,6 +305,10 @@ public final class InteractionPackets {
             PacketFactory.sendJavaBlockChangedAck(wrapper.user(), sequence);
 
             sendUseOn(wrapper, clientPlayer, inventory, position, target, direction, clickPosition, clickedState, false, transactionItem);
+            if (CustomBlockTags.LECTERN.equals(wrapper.user().get(BlockStateRewriter.class).tag(clickedState))
+                && (!clientPlayer.isSneaking() || heldItem.isEmpty())) {
+                LecternContainer.open(wrapper.user(), position);
+            }
             // Java plays its placement swing locally without sending a PUNCH.
             if (buildSequence != null && buildSequence == sequence) {
                 clientPlayer.sendSwingPacketToServer(ActorSwingSource.Build);

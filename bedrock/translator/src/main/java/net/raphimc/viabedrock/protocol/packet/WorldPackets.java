@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.packet;
 
+import net.raphimc.viabedrock.api.model.container.Container;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -566,6 +567,10 @@ public final class WorldPackets {
 
                     final int state = chunkTracker.getBlockState(bedrockBlockEntity.position());
                     final BlockStateRewriter blocks = wrapper.user().get(BlockStateRewriter.class);
+                    final Container open = wrapper.user().get(InventoryTracker.class).getCurrentContainer();
+                    if (open != null && bedrockBlockEntity.position().equals(open.position())) {
+                        InventoryPackets.sendBlockEntityData(open);
+                    }
                     if (CustomBlockTags.ITEM_FRAME.equals(blocks.tag(state))) {
                         wrapper.user().get(EntityTracker.class).itemFrames().update(bedrockBlockEntity.position(), blocks.blockState(state), bedrockBlockEntity);
                         wrapper.cancel();

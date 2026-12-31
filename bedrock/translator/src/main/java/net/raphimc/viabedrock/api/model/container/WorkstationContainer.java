@@ -9,6 +9,10 @@
  */
 package net.raphimc.viabedrock.api.model.container;
 
+import net.raphimc.viabedrock.protocol.model.FullContainerName;
+import net.raphimc.viabedrock.protocol.data.enums.java.generated.ContainerInput;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
+import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.libs.mcstructs.text.TextComponent;
@@ -32,9 +36,142 @@ public abstract class WorkstationContainer extends Container {
         super(user, containerId, type, title, position, size, validBlockTags);
     }
 
+    /** How many slots, counted from the first, the player can put items in. The result slot follows them. */
+    protected int inputs() {
+        return 2;
+    }
+
+    /** The result is never stored: Bedrock only creates it when the request is sent. */
+    protected BedrockItem result() {
+        return BedrockItem.empty();
+    }
+
+    /** What the server has to be told to make the result. */
+    protected List<InventoryStackRequest.Action> craftActions(final BedrockItem result, final int crafts) {
+        return List.of();
+    }
+
+    /** How many items of the input one craft uses up. */
+    protected int consumed(final int input) {
+        return 1;
+    }
+
+    /** How often a shift click may repeat the craft. */
+    protected int maxCrafts() {
+        return 1;
+    }
+
+    protected final String identifier(final BedrockItem item) {
+        return item.isEmpty() ? null : this.user.get(ItemRewriter.class).getItems().inverse().get(item.identifier());
+    }
+
+    public final boolean usesName(final ContainerEnumName name) {
+        for (int slot = 0; slot < this.size(); slot++) {
+            if (this.getFullContainerName(slot).name() == name) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected boolean mayPlace(final int slot, final BedrockItem item) {
+        return slot < this.inputs();
+    }
+
+    @Override
+    public Item getJavaItem(final int slot) {
+        return slot == this.inputs() ? this.user.get(ItemRewriter.class).javaItem(this.result()) : super.getJavaItem(slot);
+    }
+
+    @Override
+    public Item[] getJavaItems() {
+        final Item[] items = super.getJavaItems();
+        if (this.inputs() < items.length) {
+            items[this.inputs()] = this.getJavaItem(this.inputs());
+        }
+        return items;
+    }
+
+    @Override
+    public boolean handleClick(final int revision, final short slot, final byte button, final ContainerInput action) {
+        if (slot != this.inputs() || slot >= this.size() || action == ContainerInput.QUICK_CRAFT) {
+            return super.handleClick(revision, slot, button, action);
+        }
+        if (action != ContainerInput.PICKUP && action != ContainerInput.QUICK_MOVE) {
+            return false;
+        }
+        final BedrockItem result = this.result();
+        if (result.isEmpty()) {
+            return false;
+        }
+
+        final InventoryTracker tracker = this.user.get(InventoryTracker.class);
+        final Container destination = action == ContainerInput.QUICK_MOVE ? tracker.getInventoryContainer() : tracker.getHudContainer();
+        final int stackSize = Math.min(64, this.user.get(ItemRewriter.class).maxStackSize(result));
+        final int target = destinationSlot(destination, action == ContainerInput.QUICK_MOVE ? destination.size() : 1, result, stackSize);
+        if (target == -1) {
+            return false;
+        }
+        final BedrockItem existing = destination.getItem(target);
+        final int existingAmount = existing.isEmpty() ? 0 : existing.amount();
+        final int crafts = action == ContainerInput.QUICK_MOVE
+            ? Math.max(1, Math.min(this.maxCrafts(), (stackSize - existingAmount) / result.amount())) : 1;
+        final int amount = result.amount() * crafts;
+
+        final Map<Container, BedrockItem[]> snapshots = new IdentityHashMap<>();
+        return this.user.get(InventoryRequestTracker.class).send(requestId -> {
+            snapshots.put(this, this.getItems());
+            snapshots.put(destination, destination.getItems());
+
+            final List<InventoryStackRequest.Action> actions = new ArrayList<>(this.craftActions(result, crafts));
+            for (int input = 0; input < this.inputs(); input++) {
+                final BedrockItem item = this.getItem(input);
+                final int used = this.consumed(input) * crafts;
+                if (item.isEmpty() || used == 0) {
+                    continue;
+                }
+                actions.add(new InventoryStackRequest.Consume(used, this.requestSlot(this, input, item)));
+                BedrockItem remaining = BedrockItem.empty();
+                if (item.amount() > used) {
+                    remaining = item.copy();
+                    remaining.setAmount(item.amount() - used);
+                    remaining.setNetId(requestId);
+                }
+                this.setPredictedItem(input, remaining);
+            }
+            actions.add(new InventoryStackRequest.Take(amount,
+                new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.CreatedOutputContainer, null), 50, requestId),
+                this.requestSlot(destination, target, existing)));
+
+            final BedrockItem moved = existing.isEmpty() ? result.copy() : existing.copy();
+            moved.setAmount(existingAmount + amount);
+            moved.setNetId(requestId);
+            destination.setPredictedItem(target, moved);
+            return actions;
+        }, snapshots);
+    }
+
+    private static int destinationSlot(final Container destination, final int size, final BedrockItem result, final int stackSize) {
+        int empty = -1;
+        for (int slot = 0; slot < size; slot++) {
+            final BedrockItem item = destination.getItem(slot);
+            if (item.isEmpty()) {
+                empty = empty == -1 ? slot : empty;
+            } else if (!item.isDifferent(result) && item.amount() + result.amount() <= stackSize) {
+                return slot;
+            }
+        }
+        return empty;
+    }
+
     /** Bedrock keeps the inputs until the client moves them back, so do that before closing. */
     public void returnInputs() {
-        if (this.getItem(0).isEmpty() && this.getItem(1).isEmpty()) {
+        boolean empty = true;
+        for (int input = 0; input < this.inputs(); input++) {
+            empty &= this.getItem(input).isEmpty();
+        }
+        if (empty) {
             return;
         }
         final Container inventory = this.user.get(InventoryTracker.class).getInventoryContainer();
@@ -44,7 +181,7 @@ public abstract class WorkstationContainer extends Container {
             snapshots.put(this, this.getItems());
             snapshots.put(inventory, inventory.getItems());
             final List<InventoryStackRequest.Action> actions = new ArrayList<>();
-            for (int source = 0; source < 2; source++) {
+            for (int source = 0; source < this.inputs(); source++) {
                 BedrockItem item = this.getItem(source);
                 // Fill matching stacks first, then empty slots. A full inventory leaves the rest in the block.
                 for (int pass = 0; pass < 2; pass++) {

@@ -92,6 +92,16 @@ public final class InventoryStackRequestType extends Type<InventoryStackRequest>
                 this.writeCraftResult(buffer, result);
             }
             buffer.writeByte(craftResults.timesCrafted());
+        } else if (action instanceof InventoryStackRequest.CraftRepairAndDisenchant grind) {
+            buffer.writeIntLE(grind.stackNetworkId());
+            buffer.writeByte(grind.requestedCrafts());
+            BedrockTypes.VAR_INT.write(buffer, grind.repairCost());
+        } else if (action instanceof InventoryStackRequest.CraftLoom loom) {
+            BedrockTypes.STRING.write(buffer, loom.pattern());
+            buffer.writeByte(loom.requestedCrafts());
+        } else if (action instanceof InventoryStackRequest.BeaconPayment beacon) {
+            BedrockTypes.VAR_INT.write(buffer, beacon.primaryEffect());
+            BedrockTypes.VAR_INT.write(buffer, beacon.secondaryEffect());
         } else {
             throw new IllegalArgumentException("Unsupported inventory stack request action: " + action.getClass().getName());
         }

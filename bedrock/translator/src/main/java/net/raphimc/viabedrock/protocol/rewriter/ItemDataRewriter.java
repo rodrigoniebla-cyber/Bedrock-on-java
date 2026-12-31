@@ -17,6 +17,17 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter;
 
+import net.raphimc.viabedrock.protocol.data.enums.DyeColor;
+import net.raphimc.viabedrock.protocol.data.BannerPatterns;
+import com.viaversion.viaversion.api.minecraft.item.data.trim.ArmorTrim26_3;
+import com.viaversion.viaversion.api.minecraft.item.data.WrittenBook;
+import com.viaversion.viaversion.api.minecraft.item.data.WritableBook;
+import com.viaversion.viaversion.api.minecraft.item.data.FilterableString;
+import com.viaversion.viaversion.api.minecraft.item.data.FilterableComponent;
+import com.viaversion.viaversion.api.minecraft.item.data.BannerPatternLayer;
+import com.viaversion.viaversion.api.minecraft.Holder;
+import java.util.List;
+import java.util.ArrayList;
 import com.viaversion.nbt.tag.*;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredData;
@@ -45,6 +56,32 @@ public final class ItemDataRewriter {
 
             if (bedrockTag.get("map_uuid") instanceof NumberTag uuidTag) {
                 javaItem.dataContainer().set(StructuredDataKey.MAP_ID, user.get(MapTracker.class).getJavaId(uuidTag.asLong()));
+            }
+
+            if (bedrockTag.get("Patterns") instanceof ListTag<?> patterns) {
+                final List<BannerPatternLayer> layers = new ArrayList<>();
+                for (Object pattern : patterns) {
+                    if (pattern instanceof CompoundTag layer && layer.get("Pattern") instanceof StringTag code) {
+                        final int javaId = BannerPatterns.javaId(code.getValue());
+                        final DyeColor color = DyeColor.getByBedrockId(layer.getInt("Color", 0), DyeColor.BLACK);
+                        if (javaId != -1) {
+                            layers.add(new BannerPatternLayer(Holder.of(javaId), color.javaId()));
+                        }
+                    }
+                }
+                javaItem.dataContainer().set(StructuredDataKey.BANNER_PATTERNS, layers.toArray(new BannerPatternLayer[0]));
+            }
+
+            if (bedrockTag.get("Trim") instanceof CompoundTag trim) {
+                final int material = registryId("minecraft:trim_material", trim.getString("Material", ""));
+                final int pattern = registryId("minecraft:trim_pattern", trim.getString("Pattern", ""));
+                if (material != -1 && pattern != -1) {
+                    javaItem.dataContainer().set(StructuredDataKey.TRIM26_3, new ArmorTrim26_3(Holder.of(material), Holder.of(pattern)));
+                }
+            }
+
+            if (bedrockTag.get("pages") instanceof ListTag<?> pages) {
+                handleBook(bedrockTag, pages, javaItem);
             }
 
             if (bedrockTag.get("ench") instanceof ListTag<?> enchantments) {
@@ -104,6 +141,28 @@ public final class ItemDataRewriter {
         final CompoundTag registry = (CompoundTag) BedrockProtocol.MAPPINGS.getJavaRegistries().get("minecraft:enchantment");
         final String identifier = BedrockProtocol.MAPPINGS.getBedrockToJavaEnchantments().get(type);
         return identifier != null && registry.get(identifier) instanceof CompoundTag entry ? RegistryUtil.getRegistryIndex(registry, entry) : -1;
+    }
+
+    private static void handleBook(final CompoundTag bedrockTag, final ListTag<?> pages, final Item javaItem) {
+        final List<String> texts = new ArrayList<>();
+        for (Object page : pages) {
+            texts.add(page instanceof CompoundTag pageTag ? pageTag.getString("text", "") : "");
+        }
+        if (javaItem.identifier() == BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:writable_book")) {
+            javaItem.dataContainer().set(StructuredDataKey.WRITABLE_BOOK_CONTENT, new WritableBook(
+                texts.stream().map(text -> new FilterableString(text, null)).toArray(FilterableString[]::new)));
+        } else if (javaItem.identifier() == BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:written_book")) {
+            final String title = bedrockTag.getString("title", "");
+            javaItem.dataContainer().set(StructuredDataKey.WRITTEN_BOOK_CONTENT, new WrittenBook(
+                new FilterableString(title.length() > 32 ? title.substring(0, 32) : title, null), bedrockTag.getString("author", ""),
+                Math.max(0, Math.min(3, bedrockTag.getInt("generation", 0))),
+                texts.stream().map(text -> new FilterableComponent(new StringTag(text), null)).toArray(FilterableComponent[]::new), true));
+        }
+    }
+
+    private static int registryId(final String registry, final String name) {
+        return List.copyOf(((CompoundTag) BedrockProtocol.MAPPINGS.getJavaRegistries().get(registry)).keySet())
+            .indexOf(name.indexOf(':') == -1 ? "minecraft:" + name : name);
     }
 
     private ItemDataRewriter() {

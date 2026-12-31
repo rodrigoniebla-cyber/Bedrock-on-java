@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.api.util;
 
+import net.raphimc.viabedrock.api.model.container.CrafterContainer;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
@@ -138,6 +139,9 @@ public final class PacketFactory {
         final PacketWrapper containerSetContent = PacketWrapper.create(ClientboundPackets26_4.CONTAINER_SET_CONTENT, user);
         writeJavaContainerSetContent(containerSetContent, container);
         containerSetContent.send(BedrockProtocol.class);
+        if (container instanceof CrafterContainer crafter) {
+            crafter.sendJavaPreview();
+        }
     }
 
     public static void sendJavaContainerSetContent(final UserConnection user, final Container container, final Item cursorItem) {

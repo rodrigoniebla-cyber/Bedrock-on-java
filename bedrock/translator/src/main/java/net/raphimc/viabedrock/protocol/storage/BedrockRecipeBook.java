@@ -261,7 +261,7 @@ public final class BedrockRecipeBook {
         };
     }
 
-    private static int[] choices(final ItemRewriter items, final Ingredient ingredient) {
+    static int[] choices(final ItemRewriter items, final Ingredient ingredient) {
         if (ingredient.type() == IngredientType.TAG) {
             return BedrockProtocol.MAPPINGS.getBedrockItemTags().entrySet().stream()
                 .filter(entry -> entry.getValue().contains(ingredient.value()))

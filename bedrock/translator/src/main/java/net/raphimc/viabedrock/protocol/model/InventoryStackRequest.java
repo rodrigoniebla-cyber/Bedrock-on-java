@@ -48,7 +48,8 @@ public record InventoryStackRequest(int requestId, List<Action> actions) {
         }
     }
 
-    public sealed interface Action permits Take, Place, Swap, Drop, Destroy, Consume, Create, CraftRecipe, CraftRecipeOptional, CraftCreative, CraftResultsDeprecated {
+    public sealed interface Action permits Take, Place, Swap, Drop, Destroy, Consume, Create, CraftRecipe, CraftRecipeOptional, CraftCreative, CraftResultsDeprecated,
+        CraftRepairAndDisenchant, CraftLoom, BeaconPayment {
 
         ItemStackRequestActionType type();
 
@@ -217,6 +218,52 @@ public record InventoryStackRequest(int requestId, List<Action> actions) {
         @Override
         public int mappedType() {
             return 18;
+        }
+    }
+
+    /** A grindstone craft. The id is that of the item in the grindstone. */
+    public record CraftRepairAndDisenchant(int stackNetworkId, int requestedCrafts, int repairCost) implements Action {
+        public CraftRepairAndDisenchant {
+            validateCraftCount(requestedCrafts);
+        }
+
+        @Override
+        public ItemStackRequestActionType type() {
+            return ItemStackRequestActionType.CraftRepairAndDisenchant;
+        }
+
+        @Override
+        public int mappedType() {
+            return 14; // Protocol 2168 removes the two deprecated item-container actions from the mapped enum.
+        }
+    }
+
+    public record CraftLoom(String pattern, int requestedCrafts) implements Action {
+        public CraftLoom {
+            Objects.requireNonNull(pattern, "pattern");
+            validateCraftCount(requestedCrafts);
+        }
+
+        @Override
+        public ItemStackRequestActionType type() {
+            return ItemStackRequestActionType.CraftLoom;
+        }
+
+        @Override
+        public int mappedType() {
+            return 15; // Protocol 2168 removes the two deprecated item-container actions from the mapped enum.
+        }
+    }
+
+    public record BeaconPayment(int primaryEffect, int secondaryEffect) implements Action {
+        @Override
+        public ItemStackRequestActionType type() {
+            return ItemStackRequestActionType.ScreenBeaconPayment;
+        }
+
+        @Override
+        public int mappedType() {
+            return 8; // Protocol 2168 removes the two deprecated item-container actions from the mapped enum.
         }
     }
 

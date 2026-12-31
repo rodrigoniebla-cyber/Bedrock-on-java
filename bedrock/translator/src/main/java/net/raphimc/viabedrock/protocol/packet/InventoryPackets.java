@@ -62,6 +62,14 @@ import net.lenni0451.mcstructs_bedrock.forms.types.ModalForm;
 import net.lenni0451.mcstructs_bedrock.text.utils.BedrockTextUtils;
 import net.raphimc.viabedrock.ViaBedrock;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
+import net.raphimc.viabedrock.api.model.container.BeaconContainer;
+import net.raphimc.viabedrock.api.model.container.CartographyContainer;
+import net.raphimc.viabedrock.api.model.container.CrafterContainer;
+import net.raphimc.viabedrock.api.model.container.GrindstoneContainer;
+import net.raphimc.viabedrock.api.model.container.LecternContainer;
+import net.raphimc.viabedrock.api.model.container.LoomContainer;
+import net.raphimc.viabedrock.api.model.container.SmithingContainer;
+import net.raphimc.viabedrock.api.model.container.StonecutterContainer;
 import net.raphimc.viabedrock.api.model.container.AnvilContainer;
 import net.raphimc.viabedrock.api.model.container.EnchantingContainer;
 import net.raphimc.viabedrock.api.model.container.WorkstationContainer;
@@ -189,6 +197,13 @@ public final class InventoryPackets {
                 case MINECART_HOPPER, CHEST_BOAT -> container = new StorageContainer(wrapper.user(), containerId, type,
                     new TranslationComponent(containerTitle(type, null, false)), null);
                 case BREWING_STAND -> container = new BrewingStandContainer(wrapper.user(), containerId, title, position);
+                case SMITHING_TABLE -> container = new SmithingContainer(wrapper.user(), containerId, title, position);
+                case STONECUTTER -> container = new StonecutterContainer(wrapper.user(), containerId, title, position);
+                case GRINDSTONE -> container = new GrindstoneContainer(wrapper.user(), containerId, title, position);
+                case LOOM -> container = new LoomContainer(wrapper.user(), containerId, title, position);
+                case CARTOGRAPHY -> container = new CartographyContainer(wrapper.user(), containerId, title, position);
+                case BEACON -> container = new BeaconContainer(wrapper.user(), containerId, title, position);
+                case CRAFTER -> container = new CrafterContainer(wrapper.user(), containerId, title, position);
                 case FURNACE, BLAST_FURNACE, SMOKER -> container = new FurnaceContainer(wrapper.user(), containerId, type, title, position);
                 case TRADE -> container = new MerchantContainer(wrapper.user(), containerId,
                     new TranslationComponent(entityUniqueId == -1L ? "entity.minecraft.wandering_trader" : "entity.minecraft.villager"));
@@ -227,6 +242,11 @@ public final class InventoryPackets {
                         brewingStand.sendJavaData(data.property(), data.value());
                     }
                 }
+            }
+            if (container instanceof BeaconContainer || container instanceof CrafterContainer) {
+                wrapper.send(BedrockProtocol.class);
+                wrapper.cancel();
+                sendBlockEntityData(container);
             }
             inventoryTracker.earlyContainerData().clear();
         });
@@ -407,6 +427,11 @@ public final class InventoryPackets {
                     ? inventoryTracker.getCurrentContainer()
                     : container;
                 PacketFactory.writeJavaContainerSetContent(wrapper, javaContainer);
+                if (javaContainer instanceof CrafterContainer crafter) {
+                    wrapper.send(BedrockProtocol.class);
+                    wrapper.cancel();
+                    crafter.sendJavaPreview();
+                }
             } else {
                 wrapper.cancel();
             }
@@ -530,6 +555,10 @@ public final class InventoryPackets {
         protocol.registerClientbound(ClientboundBedrockPackets.CRAFTING_DATA, null, wrapper -> {
             wrapper.cancel();
             wrapper.user().get(CraftingRecipeStorage.class).read(wrapper);
+        });
+        protocol.registerClientbound(ClientboundBedrockPackets.TRIM_DATA, null, wrapper -> {
+            wrapper.cancel();
+            wrapper.user().get(CraftingRecipeStorage.class).readTrims(wrapper);
         });
         protocol.registerClientbound(ClientboundBedrockPackets.CREATIVE_CONTENT, null, wrapper -> {
             wrapper.cancel();
@@ -996,7 +1025,22 @@ public final class InventoryPackets {
             final int button = wrapper.read(Types.VAR_INT);
             final UserConnection user = wrapper.user();
             final InventoryTracker tracker = user.get(InventoryTracker.class);
-            if (tracker.getContainerServerbound((byte) containerId) instanceof EnchantingContainer enchanting) {
+            final Container container = tracker.getContainerServerbound((byte) containerId);
+            if (container instanceof LecternContainer lectern) {
+                lectern.press(button);
+            } else if (container instanceof StonecutterContainer || container instanceof LoomContainer) {
+                user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
+                    if (tracker.getCurrentContainer() != container) {
+                        return;
+                    }
+                    if (container instanceof StonecutterContainer stonecutter) {
+                        stonecutter.select(button);
+                    } else {
+                        ((LoomContainer) container).select(button);
+                    }
+                    PacketFactory.sendJavaContainerSetContent(user, container);
+                });
+            } else if (container instanceof EnchantingContainer enchanting) {
                 // The item may still be on its way into the table
                 user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
                     if (tracker.getCurrentContainer() == enchanting && !enchanting.enchant(button)) {
@@ -1004,6 +1048,30 @@ public final class InventoryPackets {
                     }
                 });
             }
+        });
+        protocol.registerServerbound(ServerboundPackets26_3.SET_BEACON, null, wrapper -> {
+            wrapper.cancel();
+            final Integer primary = wrapper.read(Types.BOOLEAN) ? wrapper.read(Types.VAR_INT) : null;
+            final Integer secondary = wrapper.read(Types.BOOLEAN) ? wrapper.read(Types.VAR_INT) : null;
+            final UserConnection user = wrapper.user();
+            // The payment may still be on its way into the beacon
+            user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
+                if (user.get(InventoryTracker.class).getCurrentContainer() instanceof BeaconContainer beacon) {
+                    beacon.activate(primary, secondary);
+                }
+            });
+        });
+        protocol.registerServerbound(ServerboundPackets26_3.CONTAINER_SLOT_STATE_CHANGED, null, wrapper -> {
+            wrapper.cancel();
+            final int slot = wrapper.read(Types.VAR_INT); // slot
+            wrapper.read(Types.VAR_INT); // container id
+            final boolean enabled = wrapper.read(Types.BOOLEAN); // enabled
+            final UserConnection user = wrapper.user();
+            user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
+                if (user.get(InventoryTracker.class).getCurrentContainer() instanceof CrafterContainer crafter) {
+                    crafter.toggle(slot, enabled);
+                }
+            });
         });
         protocol.registerServerbound(ServerboundPackets26_3.SELECT_TRADE, null, wrapper -> {
             wrapper.cancel();
@@ -1113,6 +1181,11 @@ public final class InventoryPackets {
                         return;
                     }
 
+                    if (container instanceof LecternContainer) { // the server doesn't know it is open
+                        wrapper.cancel();
+                        inventoryTracker.setCurrentContainerClosed(false);
+                        return;
+                    }
                     if (container instanceof WorkstationContainer workstation) {
                         wrapper.cancel();
                         user.get(InventoryRequestTracker.class).executeWhenIdle(() -> {
@@ -1164,6 +1237,17 @@ public final class InventoryPackets {
         });
     }
 
+    /** Shows what Java's screen needs from the block itself, also when the block changes. */
+    static void sendBlockEntityData(final Container container) {
+        if (container instanceof BeaconContainer beacon) {
+            beacon.sendJavaData();
+        } else if (container instanceof CrafterContainer crafter) {
+            crafter.sendJavaData();
+        } else if (container instanceof LecternContainer lectern) {
+            lectern.update();
+        }
+    }
+
     public static String containerTitle(final ContainerType type, final String blockTag, final boolean doubleChest) {
         return "container." + switch (type) {
             case HOPPER, MINECART_HOPPER -> "hopper";
@@ -1173,6 +1257,13 @@ public final class InventoryPackets {
             case FURNACE -> "furnace";
             case BLAST_FURNACE -> "blast_furnace";
             case SMOKER -> "smoker";
+            case SMITHING_TABLE -> "upgrade";
+            case STONECUTTER -> "stonecutter";
+            case GRINDSTONE -> "grindstone_title";
+            case LOOM -> "loom";
+            case CARTOGRAPHY -> "cartography_table";
+            case BEACON -> "beacon";
+            case CRAFTER -> "crafter";
             default -> doubleChest ? "chestDouble" : switch (blockTag != null ? blockTag : "") {
                 case CustomBlockTags.BARREL -> "barrel";
                 case CustomBlockTags.ENDER_CHEST -> "enderchest";

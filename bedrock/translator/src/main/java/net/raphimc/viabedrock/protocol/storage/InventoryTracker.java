@@ -17,7 +17,6 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
-import net.raphimc.viabedrock.api.model.container.AnvilContainer;
 import com.google.common.collect.EvictingQueue;
 import com.viaversion.viaversion.api.connection.StoredObject;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -26,8 +25,9 @@ import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.libs.fastutil.ints.IntObjectPair;
 import net.lenni0451.mcstructs_bedrock.forms.Form;
 import net.raphimc.viabedrock.ViaBedrock;
+import net.raphimc.viabedrock.api.model.container.WorkstationContainer;
+import net.raphimc.viabedrock.api.model.container.LecternContainer;
 import net.raphimc.viabedrock.api.model.container.ChestContainer;
-import net.raphimc.viabedrock.api.model.container.EnchantingContainer;
 import net.raphimc.viabedrock.api.model.container.Container;
 import net.raphimc.viabedrock.api.model.container.dynamic.BundleContainer;
 import net.raphimc.viabedrock.api.model.container.player.ArmorContainer;
@@ -146,12 +146,10 @@ public class InventoryTracker extends StoredObject {
             case ArmorContainer -> this.armorContainer;
             case CursorContainer, CraftingInputContainer, CraftingOutputPreviewContainer, CreatedOutputContainer -> this.hudContainer;
             case DynamicContainer -> this.dynamicContainerRegistry.get(containerName);
-            // Anvil replies number their slots differently from the container, so match by name alone
-            case AnvilInputContainer, AnvilMaterialContainer, AnvilResultPreviewContainer ->
-                this.currentContainer instanceof AnvilContainer ? this.currentContainer : null;
-            case EnchantingInputContainer, EnchantingMaterialContainer ->
-                this.currentContainer instanceof EnchantingContainer ? this.currentContainer : null;
-            default -> this.currentContainer != null && containerName.equals(this.currentContainer.getFullContainerName(slot)) ? this.currentContainer : null;
+            // Workstation replies number their slots differently from the container, so match by name alone
+            default -> this.currentContainer instanceof WorkstationContainer workstation
+                ? workstation.usesName(containerName.name()) ? workstation : null
+                : this.currentContainer != null && containerName.equals(this.currentContainer.getFullContainerName(slot)) ? this.currentContainer : null;
         };
     }
 
@@ -501,6 +499,11 @@ public class InventoryTracker extends StoredObject {
     }
 
     private void forceCloseCurrentContainer() {
+        if (this.currentContainer instanceof LecternContainer lectern) { // the server doesn't know about it
+            this.setCurrentContainerClosed(false);
+            PacketFactory.sendJavaContainerClose(this.user(), lectern.javaContainerId());
+            return;
+        }
         this.markPendingClose(this.currentContainer);
         PacketFactory.sendJavaContainerClose(this.user(), this.pendingCloseContainer.javaContainerId());
         PacketFactory.sendBedrockContainerClose(this.user(), this.pendingCloseContainer.containerId(), ContainerType.NONE);

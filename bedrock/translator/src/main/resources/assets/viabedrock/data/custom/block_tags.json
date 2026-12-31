@@ -43,6 +43,9 @@
     "minecraft:campfire",
     "minecraft:soul_campfire"
   ],
+  "cartography_table": [
+    "minecraft:cartography_table"
+  ],
   "cauldron": [
     "minecraft:cauldron"
   ],
@@ -120,6 +123,9 @@
     "minecraft:furnace",
     "minecraft:lit_furnace"
   ],
+  "grindstone": [
+    "minecraft:grindstone"
+  ],
   "hanging_sign": [
     "minecraft:acacia_hanging_sign",
     "minecraft:bamboo_hanging_sign",
@@ -153,6 +159,9 @@
   ],
   "lodestone": [
     "minecraft:lodestone"
+  ],
+  "loom": [
+    "minecraft:loom"
   ],
   "mob_spawner": [
     "minecraft:mob_spawner"
@@ -250,12 +259,18 @@
     "minecraft:wither_skeleton_skull",
     "minecraft:zombie_head"
   ],
+  "smithing_table": [
+    "minecraft:smithing_table"
+  ],
   "smoker": [
     "minecraft:smoker",
     "minecraft:lit_smoker"
   ],
   "spore_blossom": [
     "minecraft:spore_blossom"
+  ],
+  "stonecutter": [
+    "minecraft:stonecutter_block"
   ],
   "structure_block": [
     "minecraft:structure_block"
