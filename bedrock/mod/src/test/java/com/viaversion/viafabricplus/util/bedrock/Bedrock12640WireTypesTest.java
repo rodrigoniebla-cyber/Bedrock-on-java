@@ -2624,7 +2624,7 @@ public final class Bedrock12640WireTypesTest {
             }
         );
         tracker[0] = new InventoryTracker(user);
-        final CraftingTableContainer craftingTable = new CraftingTableContainer(user, (byte) 1, null);
+        final CraftingTableContainer craftingTable = new CraftingTableContainer(user, (byte) 1, null, CraftingTableContainer.VANILLA_STATIONS);
         final BedrockItem ingredient = new BedrockItem(123, (short) 0, (byte) 4);
 
         assertTrue(craftingTable.setPredictedItem(37, ingredient));

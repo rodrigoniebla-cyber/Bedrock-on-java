@@ -4,6 +4,8 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter.resourcepack;
 
+import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage.BlockShape;
+import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.nbt.tag.StringTag;
@@ -12,6 +14,8 @@ import com.viaversion.viaversion.libs.gson.JsonArray;
 import com.viaversion.viaversion.libs.gson.JsonObject;
 import com.viaversion.viaversion.util.Key;
 import net.raphimc.viabedrock.ViaBedrock;
+import net.raphimc.viabedrock.api.resourcepack.definition.ModelDefinitions;
+import net.raphimc.viabedrock.api.resourcepack.definition.VanillaTextures;
 import net.raphimc.viabedrock.api.model.BedrockBlockState;
 import net.raphimc.viabedrock.api.model.BlockState;
 import net.raphimc.viabedrock.api.resourcepack.ResourcePack;
@@ -35,6 +39,7 @@ import team.unnamed.mocha.runtime.value.Function;
 import team.unnamed.mocha.runtime.value.MutableObjectBinding;
 import team.unnamed.mocha.runtime.value.Value;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -48,10 +53,14 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import java.util.logging.Level;
+
 public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter {
 
     private static final int MAX_NETWORK_MODELS = 16_384;
     private static final String FOLDER = "custom_blocks";
+    private static final Map<String, Integer> TINTS = Map.of("grass", 0x91BD59, "default_foliage", 0x77AB2F, "birch_foliage", 0x80A755,
+        "evergreen_foliage", 0x619961, "dry_foliage", 0xA17448, "water", 0x44AFF5);
     private static final Map<String, String> BEDROCK_FACES = Map.of(
         "down", "down", "up", "up", "north", "north", "south", "south", "west", "west", "east", "east");
 
@@ -167,9 +176,10 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
 
             final ItemModelContent output = converter.new ItemModelContent("network/" + identifier);
             final Map<CompoundTag, CustomBlockModel> variants = new HashMap<>();
+            final Map<String, List<Expression>> expressions = new HashMap<>();
             for (final int stateId : states) {
                 final CompoundTag components = effectiveComponents(base, permutations, rewriter.blockState(stateId));
-                final CompoundTag renderComponents = renderComponents(components);
+                final CompoundTag renderComponents = renderComponents(components, rewriter.blockState(stateId), expressions);
                 CustomBlockModel model = variants.get(renderComponents);
                 if (model == null && !variants.containsKey(renderComponents)) {
                     if (models >= MAX_NETWORK_MODELS) {
@@ -177,8 +187,9 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
                     }
                     try {
                         model = converter.addNetworkModel(packs, output, terrain, identifier, renderComponents, "state_" + variants.size());
-                    } catch (final RuntimeException ignored) {
+                    } catch (final RuntimeException e) {
                         // A malformed optional model falls back to the first resource pack.
+                        ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Could not convert the model of block " + identifier, e);
                     }
                     variants.put(renderComponents, model);
                     if (model != null) {
@@ -206,15 +217,46 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         return merged;
     }
 
-    private static CompoundTag renderComponents(final CompoundTag components) {
+    private static CompoundTag renderComponents(final CompoundTag components, final BlockState state, final Map<String, List<Expression>> expressions) {
         final CompoundTag render = new CompoundTag();
-        for (final String key : List.of("minecraft:geometry", "minecraft:material_instances", "minecraft:transformation", "minecraft:collision_box")) {
+        for (final String key : List.of("minecraft:geometry", "minecraft:material_instances", "minecraft:transformation", "minecraft:collision_box", "minecraft:selection_box")) {
             final var component = components.get(key);
             if (component != null) {
                 render.put(key, component);
             }
         }
+        if (render.get("minecraft:geometry") instanceof CompoundTag geometry && geometry.get("bone_visibility") instanceof CompoundTag visibility
+            && !visibility.isEmpty()) {
+            final CompoundTag resolved = new CompoundTag();
+            Scope scope = null;
+            for (final var bone : visibility.entrySet()) {
+                boolean visible = true;
+                if (bone.getValue() instanceof NumberTag number) {
+                    visible = number.asInt() != 0;
+                } else if (bone.getValue() instanceof StringTag condition) {
+                    scope = scope == null ? scope(state) : scope;
+                    final List<Expression> expression = expressions.computeIfAbsent(condition.getValue(), CustomBlockResourceRewriter::parse);
+                    try {
+                        visible = expression.isEmpty() || MoLangEngine.eval(scope, expression).getAsBoolean();
+                    } catch (final RuntimeException ignored) {
+                        // Show parts with a condition that can't be checked
+                    }
+                }
+                resolved.putByte(bone.getKey(), (byte) (visible ? 1 : 0));
+            }
+            final CompoundTag copy = geometry.copy();
+            copy.put("bone_visibility", resolved);
+            render.put("minecraft:geometry", copy);
+        }
         return render;
+    }
+
+    private static List<Expression> parse(final String condition) {
+        try {
+            return condition.isEmpty() || condition.length() > 4096 ? List.of() : MoLangEngine.parse(condition);
+        } catch (final IOException | RuntimeException e) {
+            return List.of();
+        }
     }
 
     private static List<Permutation> permutations(final CompoundTag properties) {
@@ -238,7 +280,6 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         return permutations;
     }
 
-    @SuppressWarnings("UnstableApiUsage")
     private static CompoundTag effectiveComponents(final CompoundTag base, final List<Permutation> permutations, final BlockState state) {
         if (permutations.isEmpty() && base != null) {
             return base;
@@ -250,6 +291,21 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         if (permutations.isEmpty()) {
             return result;
         }
+        final Scope scope = scope(state);
+        for (final Permutation permutation : permutations) {
+            try {
+                if (MoLangEngine.eval(scope, permutation.condition()).getAsBoolean()) {
+                    permutation.components().entrySet().forEach(entry -> result.put(entry.getKey(), entry.getValue()));
+                }
+            } catch (final RuntimeException ignored) {
+                // Unsupported queries must not interrupt connection setup.
+            }
+        }
+        return result;
+    }
+
+    @SuppressWarnings("UnstableApiUsage")
+    private static Scope scope(final BlockState state) {
         final Scope scope = Scope.create();
         final MutableObjectBinding queries = new MutableObjectBinding();
         final Function<Void> blockState = (context, arguments) -> {
@@ -285,80 +341,113 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         queries.block();
         scope.set("q", queries);
         scope.set("query", queries);
-        for (final Permutation permutation : permutations) {
-            try {
-                if (MoLangEngine.eval(scope, permutation.condition()).getAsBoolean()) {
-                    permutation.components().entrySet().forEach(entry -> result.put(entry.getKey(), entry.getValue()));
-                }
-            } catch (final RuntimeException ignored) {
-                // Unsupported queries must not interrupt connection setup.
-            }
-        }
-        return result;
+        return scope;
     }
 
     private CustomBlockModel addNetworkModel(final ResourcePackStorage packs, final ItemModelContent output,
                                            final ChunkBlockModels terrain, final String id, final CompoundTag components, final String variant) {
-        final CompoundTag geometry = components.getCompoundTag("minecraft:geometry");
         final CompoundTag instances = components.getCompoundTag("minecraft:material_instances");
-        if (geometry == null || instances == null) {
-            return null;
-        }
-        final CompoundTag materials = instances.getCompoundTag("materials");
+        final CompoundTag materials = instances != null ? instances.getCompoundTag("materials") : null;
         if (materials == null) {
             return null;
         }
         final CompoundTag mappings = instances.getCompoundTag("mappings");
-        final Map<Direction, String> textures = new EnumMap<>(Direction.class);
-        for (final Direction side : Direction.values()) {
-            final String face = side.name().toLowerCase(Locale.ROOT);
-            final String mapped = mappings != null ? mappings.getString(face, face) : face;
-            final CompoundTag material = materials.getCompoundTag(mapped) != null
-                ? materials.getCompoundTag(mapped) : materials.getCompoundTag("*");
-            if (material == null) {
-                continue;
+        final Map<String, String> textures = new HashMap<>();
+        final java.util.function.Function<String, String> texture = instance -> {
+            if (!textures.containsKey(instance)) {
+                final CompoundTag material = material(materials, mappings, instance);
+                textures.put(instance, material == null ? null
+                    : this.putTexture(packs, output, material.getString("texture", ""), material.getString("tint_method", "none")));
             }
-            final String texture = this.putTexture(packs, output, material.getString("texture", ""));
-            if (texture != null) {
-                textures.put(side, texture);
-            }
-        }
-        if (textures.isEmpty()) {
-            return null;
-        }
-        final String fallback = textures.values().iterator().next();
-        for (final Direction side : Direction.values()) {
-            textures.putIfAbsent(side, fallback);
-        }
+            return textures.get(instance);
+        };
 
-        final String geometryId = geometry.getString("identifier", "");
-        final CompoundTag transform = components.getCompoundTag("minecraft:transformation");
-        final int rotationY = rotationY(transform);
-        final JsonObject json;
-        final float scale;
-        if (geometryId.startsWith("minecraft:geometry.full_block")) {
-            json = cubeModel(textures);
-            scale = 1F;
-        } else {
-            final var model = packs.getModels().getBlockModel(geometryId);
-            if (model == null) {
+        final CompoundTag geometry = components.getCompoundTag("minecraft:geometry");
+        final String geometryId = geometry != null ? geometry.getString("identifier", "") : "minecraft:geometry.full_block";
+        final BlockGeometry.Transform transform = transform(components.getCompoundTag("minecraft:transformation"));
+        JsonObject json;
+        float scale = 1F;
+        boolean fullCube = false;
+        int rotationY = 0;
+        if (geometryId.startsWith("minecraft:geometry.full_block") || geometryId.equals("geometry.full_block")) {
+            final Map<Direction, String> sides = new EnumMap<>(Direction.class);
+            for (final Direction side : Direction.values()) {
+                final String path = texture.apply(side.name().toLowerCase(Locale.ROOT));
+                if (path != null) {
+                    sides.put(side, path);
+                }
+            }
+            if (sides.isEmpty()) {
                 return null;
             }
-            final var converted = model.toJavaItemModel(textures, RotationType.POST_1_21_11);
-            json = converted.compile();
-            json.getAsJsonObject("textures").addProperty("particle", textures.get(Direction.NORTH));
-            scale = converted.getScale();
+            final String fallback = sides.values().iterator().next();
+            for (final Direction side : Direction.values()) {
+                sides.putIfAbsent(side, fallback);
+            }
+            json = cubeModel(sides);
+            fullCube = true;
+            final double[] angles = transform.angles();
+            if (angles[0] == 0 && angles[2] == 0 && angles[1] % 90 == 0) {
+                rotationY = Math.floorMod((int) -angles[1], 360);
+            } else {
+                json = rotatedCube(json, angles);
+            }
+        } else if (geometryId.equals("minecraft:geometry.cross")) {
+            final String path = texture.apply("north");
+            if (path == null) {
+                return null;
+            }
+            final JsonObject cross = new JsonObject();
+            cross.addProperty("cross", path);
+            cross.addProperty("particle", path);
+            json = new JsonObject();
+            json.addProperty("parent", "minecraft:block/cross");
+            json.add("textures", cross);
+        } else {
+            final ModelDefinitions.BlockGeometryDefinition definition = packs.getModels().getBlockGeometry(geometryId);
+            if (definition == null) {
+                return null;
+            }
+            final CompoundTag visibility = geometry.getCompoundTag("bone_visibility");
+            final BlockGeometry.Result converted = BlockGeometry.convert(definition.model(), definition.source(),
+                bone -> visibility == null || visibility.getByte(bone, (byte) 1) != 0, texture, transform);
+            if (converted == null) {
+                return null;
+            }
+            json = converted.model();
+            scale = converted.scale();
+            fullCube = converted.fullCube();
         }
         output.putModel(variant, json);
+
         final String carrier = carrier(components);
-        if (carrier.equals("minecraft:barrier[waterlogged=false]")) {
-            final int state = terrain.add(output, json, rotationY);
+        if (fullCube && carrier.equals("minecraft:barrier[waterlogged=false]")) {
+            final int state = terrain.add(output, json, rotationY, seeThrough(materials));
             if (state >= 0) {
-                return new CustomBlockModel(id, variant, scale, state, rotationY, false, true);
+                return new CustomBlockModel(id, variant, scale, state, rotationY, false, true, shape(components));
             }
         }
         final int carrierId = BedrockProtocol.MAPPINGS.getJavaBlockStates().getOrDefault(BlockState.fromString(carrier), 0);
-        return new CustomBlockModel(id, variant, scale, carrierId, rotationY, carrier.startsWith("minecraft:petrified_oak_slab["), false);
+        return new CustomBlockModel(id, variant, scale, carrierId, rotationY, carrier.startsWith("minecraft:petrified_oak_slab["), false, shape(components));
+    }
+
+    private static CompoundTag material(final CompoundTag materials, final CompoundTag mappings, final String instance) {
+        CompoundTag material = materials.getCompoundTag(instance);
+        if (material == null && mappings != null) {
+            final var mapping = mappings.get(instance);
+            final String name = mapping instanceof CompoundTag compound ? compound.getString("value", "") : mapping instanceof StringTag string ? string.getValue() : "";
+            material = materials.getCompoundTag(name);
+        }
+        return material != null ? material : materials.getCompoundTag("*");
+    }
+
+    private static boolean seeThrough(final CompoundTag materials) {
+        for (final var material : materials.values()) {
+            if (material instanceof CompoundTag compound && !compound.getString("render_method", "opaque").equals("opaque")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static JsonObject cubeModel(final Map<Direction, String> textures) {
@@ -371,12 +460,99 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         return model;
     }
 
-    private static int rotationY(final CompoundTag transform) {
-        if (transform == null) {
-            return 0;
+    /** Logs and other blocks that lie on their side. */
+    private static JsonObject rotatedCube(final JsonObject cube, final double[] angles) {
+        final JsonArray from = new JsonArray();
+        final JsonArray to = new JsonArray();
+        final JsonArray origin = new JsonArray();
+        for (int axis = 0; axis < 3; axis++) {
+            from.add(0);
+            to.add(16);
+            origin.add(8);
         }
-        final CompoundTag rotation = transform.getCompoundTag("rotation");
-        return rotation == null ? 0 : (int) rotation.getFloat("y");
+        final JsonObject rotation = new JsonObject();
+        rotation.add("origin", origin);
+        rotation.addProperty("x", angles[0]);
+        rotation.addProperty("y", angles[1]);
+        rotation.addProperty("z", angles[2]);
+        final JsonObject faces = new JsonObject();
+        for (final Direction side : Direction.values()) {
+            final String name = side.name().toLowerCase(Locale.ROOT);
+            final JsonObject face = new JsonObject();
+            face.addProperty("texture", "#" + name);
+            faces.add(name, face);
+        }
+        final JsonObject element = new JsonObject();
+        element.add("from", from);
+        element.add("to", to);
+        element.add("rotation", rotation);
+        element.add("faces", faces);
+        final JsonArray elements = new JsonArray();
+        elements.add(element);
+        final JsonObject model = new JsonObject();
+        model.addProperty("parent", "minecraft:block/block");
+        model.add("textures", cube.get("textures"));
+        model.add("elements", elements);
+        return model;
+    }
+
+    /** The server sends quarter turns, and sizes and distances in blocks. */
+    static BlockGeometry.Transform transform(final CompoundTag tag) {
+        if (tag == null) {
+            return BlockGeometry.Transform.IDENTITY;
+        }
+        if (tag.getCompoundTag("rotation") != null) {
+            final CompoundTag rotation = tag.getCompoundTag("rotation");
+            return BlockGeometry.Transform.rotation(rotation.getFloat("x"), rotation.getFloat("y"), rotation.getFloat("z"), 8, 8, 8);
+        }
+        final var rotation = BlockGeometry.Transform.rotation(number(tag, "RX", 0) * 90, number(tag, "RY", 0) * 90, number(tag, "RZ", 0) * 90,
+            8 + number(tag, "RXP", 0) * 16, 8 + number(tag, "RYP", 0) * 16, 8 + number(tag, "RZP", 0) * 16);
+        final double x = number(tag, "SX", 1), y = number(tag, "SY", 1), z = number(tag, "SZ", 1);
+        final var scaled = x == 1 && y == 1 && z == 1 ? rotation : rotation.after(BlockGeometry.Transform.scale(x, y, z,
+            8 + number(tag, "SXP", 0) * 16, 8 + number(tag, "SYP", 0) * 16, 8 + number(tag, "SZP", 0) * 16));
+        final double moveX = number(tag, "TX", 0), moveY = number(tag, "TY", 0), moveZ = number(tag, "TZ", 0);
+        return moveX == 0 && moveY == 0 && moveZ == 0 ? scaled
+            : BlockGeometry.Transform.translation(moveX * 16, moveY * 16, moveZ * 16).after(scaled);
+    }
+
+    private static double number(final CompoundTag tag, final String name, final double fallback) {
+        return tag.get(name) instanceof NumberTag number ? number.asDouble() : fallback;
+    }
+
+    /** @return the boxes of the block or null if it's a full cube */
+    static BlockShape shape(final CompoundTag components) {
+        final List<Double> full = List.of(0D, 0D, 0D, 1D, 1D, 1D);
+        List<List<Double>> collision = List.of(full);
+        final CompoundTag box = components.getCompoundTag("minecraft:collision_box");
+        if (box != null) {
+            final var boxes = box.getListTag("boxes", CompoundTag.class);
+            if (number(box, "enabled", 1) == 0) {
+                collision = List.of();
+            } else if (boxes != null && !boxes.isEmpty()) {
+                collision = boxes.stream().map(tag -> List.of(number(tag, "minX", 0) / 16, number(tag, "minY", 0) / 16, number(tag, "minZ", 0) / 16,
+                    number(tag, "maxX", 16) / 16, number(tag, "maxY", 16) / 16, number(tag, "maxZ", 16) / 16)).filter(CustomBlockResourceRewriter::isBox).toList();
+            }
+        }
+        List<Double> outline = full;
+        final CompoundTag selection = components.getCompoundTag("minecraft:selection_box");
+        if (selection != null && number(selection, "enabled", 1) != 0
+            && selection.get("origin") instanceof ListTag<?> origin && selection.get("size") instanceof ListTag<?> size && origin.size() == 3 && size.size() == 3) {
+            final double[] from = new double[3];
+            final double[] length = new double[3];
+            for (int axis = 0; axis < 3; axis++) {
+                from[axis] = origin.get(axis) instanceof NumberTag number ? number.asDouble() : 0;
+                length[axis] = size.get(axis) instanceof NumberTag number ? number.asDouble() : 16;
+            }
+            // Like in models the X axis goes the other way
+            final List<Double> area = List.of((8 - from[0] - length[0]) / 16, from[1] / 16, (8 + from[2]) / 16,
+                (8 - from[0]) / 16, (from[1] + length[1]) / 16, (8 + from[2] + length[2]) / 16);
+            outline = isBox(area) ? area : full;
+        }
+        return collision.equals(List.of(full)) && outline.equals(full) ? null : new BlockShape(collision, outline);
+    }
+
+    private static boolean isBox(final List<Double> box) {
+        return box.get(0) < box.get(3) && box.get(1) < box.get(4) && box.get(2) < box.get(5);
     }
 
     private static String carrier(final CompoundTag components) {
@@ -431,7 +607,7 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         for (final String face : BEDROCK_FACES.keySet()) {
             final String alias = aliases.getOrDefault(face, aliases.getOrDefault(
                 face.equals("down") || face.equals("up") ? "*" : "side", aliases.get("*")));
-            final String texture = this.putTexture(storage, output, alias);
+            final String texture = this.putTexture(storage, output, alias, "none");
             if (texture == null) {
                 return false;
             }
@@ -446,15 +622,17 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
         return true;
     }
 
-    private String putTexture(final ResourcePackStorage storage, final ItemModelContent output, final String alias) {
+    private String putTexture(final ResourcePackStorage storage, final ItemModelContent output, final String alias, final String tintMethod) {
         if (alias == null || alias.isEmpty()) {
             return null;
         }
+        final Integer tint = TINTS.get(tintMethod);
         final var entries = storage.getTextures().terrainTextures().get(alias);
-        if (entries == null || entries.isEmpty()) {
+        final String path = entries != null && !entries.isEmpty() ? entries.get(0).texturePath() : VanillaTextures.terrainPath(alias);
+        if (path == null) {
             return null;
         }
-        final String path = entries.get(0).texturePath();
+        final String suffix = tint == null ? "" : "/" + tintMethod;
         for (final ResourcePack pack : storage.getPackStackTopToBottom()) {
             final Content.LazyImage image = pack.content().getShortnameImage(path);
             if (image == null) {
@@ -462,7 +640,7 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
             }
             final byte[] png = image.getPngBytes();
             final JsonObject metadata = animation(storage.getTextures(), alias, path, png);
-            final String javaPath = this.getJavaTexturePath(path + (metadata == null ? "" : "/" + alias));
+            final String javaPath = this.getJavaTexturePath(path + (metadata == null ? "" : "/" + alias) + suffix);
             final String file = "assets/viabedrock/textures/" + javaPath + ".png";
             if (!output.contains(file)) {
                 final JsonArray frames = metadata == null ? null : metadata.getAsJsonObject("animation").getAsJsonArray("frames");
@@ -472,8 +650,10 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
                     final var strip = image.getImage();
                     final int size = strip.getWidth();
                     output.putPngImage(file, strip.getSubimage(0, frames.get(0).getAsInt() * size, size, size));
+                    tint(output, file, tint);
                 } else {
                     output.put(file, png);
+                    tint(output, file, tint);
                     if (metadata != null) {
                         output.putJson(file + ".mcmeta", metadata);
                     }
@@ -481,7 +661,44 @@ public final class CustomBlockResourceRewriter extends ItemModelResourceRewriter
             }
             return "viabedrock:" + javaPath;
         }
-        return null;
+
+        // A picture of the base game that the pack only refers to
+        final String vanilla = VanillaTextures.javaTexture(path);
+        final byte[] png = vanilla == null ? null : VanillaTextures.png(vanilla);
+        if (png == null) {
+            return null;
+        }
+        final String javaPath = this.getJavaTexturePath("textures/vanilla/" + vanilla + suffix);
+        final String file = "assets/viabedrock/textures/" + javaPath + ".png";
+        if (!output.contains(file)) {
+            output.put(file, png);
+            tint(output, file, tint);
+            final byte[] animation = VanillaTextures.animation(vanilla);
+            if (animation != null) {
+                output.put(file + ".mcmeta", animation);
+            }
+        }
+        return "viabedrock:" + javaPath;
+    }
+
+    /** Java can't color the blocks that stand in for custom ones, so the picture gets the color of plains. */
+    private static void tint(final Content output, final String file, final Integer tint) {
+        if (tint == null) {
+            return;
+        }
+        final BufferedImage source = output.getImage(file).getImage();
+        final BufferedImage image = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                final int pixel = source.getRGB(x, y);
+                int result = pixel & 0xFF000000;
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    result |= (pixel >> shift & 0xFF) * (tint >> shift & 0xFF) / 255 << shift;
+                }
+                image.setRGB(x, y, result);
+            }
+        }
+        output.putPngImage(file, image);
     }
 
     private static JsonObject animation(final TextureDefinitions textures, final String alias, final String path, final byte[] png) {

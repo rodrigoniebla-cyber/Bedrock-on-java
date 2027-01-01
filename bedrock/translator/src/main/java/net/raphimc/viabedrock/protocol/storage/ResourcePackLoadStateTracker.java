@@ -65,6 +65,19 @@ public class ResourcePackLoadStateTracker extends StoredObject {
         return this.requests.get(key);
     }
 
+    /** A pack that can't be read must not keep the player out of the world. */
+    public void skipResourcePack(final ResourcePack.Key key, final Throwable reason) {
+        ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Joining without resource pack " + key + " because it could not be read", reason);
+        this.recordProgress();
+        this.finishResourcePack();
+    }
+
+    public void addRemoteResourcePack(final ResourcePack.Key requestedKey, final ResourcePack resourcePack) {
+        // The server's pack list decides the name; the manifest may write the version differently.
+        this.resourcePacks.put(requestedKey, resourcePack);
+        this.addRemoteResourcePack(resourcePack);
+    }
+
     public void addRemoteResourcePack(final ResourcePack resourcePack) {
         try {
             Via.getManager().getProviders().get(ResourcePackProvider.class).save(resourcePack);
@@ -77,6 +90,10 @@ public class ResourcePackLoadStateTracker extends StoredObject {
     public void addLocalResourcePack(final ResourcePack resourcePack) {
         this.recordProgress();
         this.resourcePacks.put(resourcePack.key(), resourcePack);
+        this.finishResourcePack();
+    }
+
+    private void finishResourcePack() {
         if (this.remainingResourcePackCount.decrementAndGet() == 0) {
             ViaBedrock.getPlatform().getLogger().log(Level.INFO, "All resource packs have been loaded");
             this.loadFuture.complete(null);

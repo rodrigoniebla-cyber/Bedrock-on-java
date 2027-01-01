@@ -1,3 +1,14 @@
+## 1.6.4
+
+- Add-ons and resource packs on Bedrock worlds and Realms work much better: their blocks, items, armor, food, tools, spawn eggs and mobs have the right look and size, and turn the right way
+- Add-on recipes show up in the recipe book with their real ingredients, and add-ons' own crafting tables work
+- Anvils repair: use diamonds, ingots or other materials, or combine two worn items. The level cost is the one Bedrock takes
+- Shulker boxes and bundles can be dyed in the crafting grid
+- Banner patterns, enchantments and paintings are no longer mixed up with each other in some menus
+- Wind Charged, Weaving, Oozing, Infested and Raid Omen are no longer mixed up
+- Joining a world could end in a disconnect at the last moment, and large packs could time out. Both are fixed
+- Boss bars keep updating on servers that wait for an answer
+
 ## 1.6.3
 
 - One message the mod can't read no longer kicks you out of a Bedrock world. It is skipped and written to the log instead

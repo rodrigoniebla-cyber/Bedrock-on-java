@@ -93,14 +93,16 @@ public class ResourcePack {
             }
             final JsonObject headerObj = manifestJson.getAsJsonObject("header");
             final UUID id = UUID.fromString(headerObj.get("uuid").getAsString());
+            // Bedrock reads both [1, 0, 0] and "1.0.0" in every format version.
+            final JsonElement versionElement = headerObj.get("version");
             final String version;
-            if (formatVersion >= 3) {
-                version = headerObj.get("version").getAsString();
+            if (versionElement.isJsonArray()) {
+                version = StreamSupport.stream(versionElement.getAsJsonArray().spliterator(), false).map(JsonElement::getAsString).collect(Collectors.joining("."));
             } else {
-                version = StreamSupport.stream(headerObj.getAsJsonArray("version").spliterator(), false).map(JsonElement::getAsString).collect(Collectors.joining("."));
+                version = versionElement.getAsString();
             }
             this.key = new Key(id, version);
-            this.name = headerObj.get("name").getAsString();
+            this.name = headerObj.has("name") ? headerObj.get("name").getAsString() : id.toString();
             /*if (formatVersion >= 2) { // Technically needed, but not feasible to implement currently
              *     final Semver minEngineVersion;
              *     if (formatVersion >= 3) {

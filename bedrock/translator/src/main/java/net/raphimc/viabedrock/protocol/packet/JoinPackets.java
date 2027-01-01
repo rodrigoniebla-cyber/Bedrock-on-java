@@ -62,6 +62,7 @@ import net.raphimc.viabedrock.protocol.rewriter.BlockStateRewriter;
 import net.raphimc.viabedrock.protocol.rewriter.ItemRewriter;
 import net.raphimc.viabedrock.protocol.rewriter.resourcepack.CustomBlockResourceRewriter;
 import net.raphimc.viabedrock.protocol.storage.*;
+import net.raphimc.viabedrock.protocol.task.PackWaitKeepAlive;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 
 import java.util.*;
@@ -146,6 +147,10 @@ public final class JoinPackets {
                     wrapper.write(Types.BYTE, (byte) 0); // Options to apply
 
                     ClientboundBaseProtocol1_7.onLoginSuccess(wrapper.user());
+                    if (protocolInfo.protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_20_2)) {
+                        // Packs can arrive before Java acknowledges login; advance only the server side.
+                        protocolInfo.setServerState(State.CONFIGURATION);
+                    }
                     sendClientCacheStatus(wrapper.user());
                 } else {
                     wrapper.setPacketType(ClientboundLoginPackets.LOGIN_DISCONNECT);
@@ -380,6 +385,7 @@ public final class JoinPackets {
                         final UUID token = UUID.randomUUID();
                         ViaBedrock.getResourcePackServer().addConnection(token, user, blockPack);
                         packs.waitForBlockPack(id, finish);
+                        PackWaitKeepAlive.start(user, packs::isWaitingForBlockPack);
                         final PacketWrapper push = PacketWrapper.create(ClientboundConfigurationPackets26_4.RESOURCE_PACK_PUSH, user);
                         push.write(Types.UUID, id);
                         push.write(Types.STRING, ViaBedrock.getResourcePackServer().getUrl() + "?token=" + token);
@@ -391,7 +397,7 @@ public final class JoinPackets {
                             if (user.getChannel().isActive()) {
                                 packs.finishBlockPack(false);
                             }
-                        }, 30, TimeUnit.SECONDS);
+                        }, 5, TimeUnit.MINUTES); // Loading a big pack takes a while, and Java always answers
                         return;
                     }
                 }

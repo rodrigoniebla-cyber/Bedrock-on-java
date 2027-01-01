@@ -334,6 +334,11 @@ public abstract class Container {
         PacketFactory.sendJavaContainerSetContent(this.user, this);
     }
 
+    /** @return the recipe tags that can be crafted here */
+    public Set<String> craftingStations() {
+        return CraftingTableContainer.VANILLA_STATIONS;
+    }
+
     private boolean isCraftingInputSlot(final int javaSlot) {
         return (this instanceof InventoryContainer && javaSlot >= 1 && javaSlot <= 4)
             || (this instanceof CraftingTableContainer && javaSlot >= 1 && javaSlot <= 9);
@@ -349,7 +354,7 @@ public abstract class Container {
             gridItems[i] = tracker.getHudContainer().getItem(gridSlots[i]);
         }
 
-        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(gridItems, gridSlots, gridWidth);
+        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(gridItems, gridSlots, gridWidth, this.craftingStations());
         tracker.getHudContainer().setItem(50, recipe != null ? recipe.output() : BedrockItem.empty());
     }
 
@@ -376,7 +381,7 @@ public abstract class Container {
             gridSlots[i] = gridStart + i;
             gridItems[i] = hud.getItem(gridSlots[i]);
         }
-        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(output, gridItems, gridSlots, gridWidth);
+        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(output, gridItems, gridSlots, gridWidth, this.craftingStations());
         if (recipe == null) {
             ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Could not match Bedrock recipe for crafting output " + output.identifier());
             return List.of();

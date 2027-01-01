@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,20 +47,20 @@ final class CraftingRecipeStorageTest {
                     slots[i] = (width == 2 ? 28 : 32) + i;
                 }
                 grid[index] = new BedrockItem(-536, (short) 0, (byte) 8);
-                final BedrockItem result = recipes.find(grid, slots, width).output();
+                final BedrockItem result = recipes.find(grid, slots, width, Set.of("crafting_table")).output();
                 assertEquals(-537, result.identifier());
                 assertEquals(4, result.amount());
                 for (int i = 0; i < 10; i++) {
                     read(ADD);
                     read(new byte[12]); // empty incremental update
                 }
-                final var click = recipes.find(result, grid, slots, width);
+                final var click = recipes.find(result, grid, slots, width, Set.of("crafting_table"));
                 assertNotNull(click);
                 assertEquals(41, click.networkId());
                 assertEquals(List.of(new CraftingRecipeStorage.ConsumedSlot(slots[index], 1)), click.consumedSlots());
                 grid[index] = new BedrockItem(17, (short) 0, (byte) 1);
-                assertNull(recipes.find(result, grid, slots, width));
-                assertEquals(42, recipes.find(grid, slots, width).networkId());
+                assertNull(recipes.find(result, grid, slots, width, Set.of("crafting_table")));
+                assertEquals(42, recipes.find(grid, slots, width, Set.of("crafting_table")).networkId());
             }
         }
     }
@@ -72,17 +73,17 @@ final class CraftingRecipeStorageTest {
         final byte[] replacement = ADD.clone();
         replacement[replacement.length - 12] = 41;
         read(replacement);
-        assertNull(recipes.find(grid, slots, 2));
+        assertNull(recipes.find(grid, slots, 2, Set.of("crafting_table")));
         grid[0] = new BedrockItem(17, (short) 0, (byte) 1);
-        assertEquals(41, recipes.find(grid, slots, 2).networkId());
+        assertEquals(41, recipes.find(grid, slots, 2, Set.of("crafting_table")).networkId());
         read(CHERRY);
-        assertNull(recipes.find(grid, slots, 2));
+        assertNull(recipes.find(grid, slots, 2, Set.of("crafting_table")));
         grid[0] = new BedrockItem(-536, (short) 0, (byte) 1);
-        assertEquals(41, recipes.find(grid, slots, 2).networkId());
+        assertEquals(41, recipes.find(grid, slots, 2, Set.of("crafting_table")).networkId());
         final byte[] reset = new byte[12];
         reset[11] = 1;
         read(reset);
-        assertNull(recipes.find(grid, slots, 2));
+        assertNull(recipes.find(grid, slots, 2, Set.of("crafting_table")));
     }
 
     @Test
@@ -91,31 +92,38 @@ final class CraftingRecipeStorageTest {
         assertThrows(Exception.class, () -> read(Arrays.copyOf(ADD, ADD.length - 1)));
         final BedrockItem[] grid = {new BedrockItem(-536, (short) 0, (byte) 1), BedrockItem.empty(), BedrockItem.empty(), BedrockItem.empty()};
         final int[] slots = {28, 29, 30, 31};
-        assertEquals(41, recipes.find(grid, slots, 2).networkId());
+        assertEquals(41, recipes.find(grid, slots, 2, Set.of("crafting_table")).networkId());
         grid[0] = new BedrockItem(17, (short) 0, (byte) 1);
-        assertNull(recipes.find(grid, slots, 2));
+        assertNull(recipes.find(grid, slots, 2, Set.of("crafting_table")));
     }
 
     @Test
     void unlocksUseNamesAcrossCatalogUpdatesAndRespectRemovals() {
         final var book = recipes.book();
-        book.update(UnlockedRecipesPacketPayload_PacketType.InitiallyUnlockedRecipes, new String[]{"fixture:41"});
+        book.update(UnlockedRecipesPacketPayload_PacketType.InitiallyUnlockedRecipes, new String[]{"minecraft:41"});
         read(CHERRY);
         read(ADD);
         final var iterator = recipes.recipes().iterator();
-        final var cherry = iterator.next();
-        final var oak = iterator.next();
+        final var custom = iterator.next();
+        final var cherry = vanilla(custom);
+        final var oak = vanilla(iterator.next());
         assertEquals("crafting_table", cherry.station());
         assertTrue(book.unlocked(cherry, true));
         assertFalse(book.unlocked(oak, true));
         assertTrue(book.unlocked(oak, false));
-        book.update(UnlockedRecipesPacketPayload_PacketType.NewlyUnlockedRecipes, new String[]{"fixture:42"});
+        assertTrue(book.unlocked(custom, true)); // recipes of add-ons are always shown
+        book.update(UnlockedRecipesPacketPayload_PacketType.NewlyUnlockedRecipes, new String[]{"minecraft:42"});
         assertTrue(book.unlocked(oak, true));
-        book.update(UnlockedRecipesPacketPayload_PacketType.RemoveUnlockedRecipes, new String[]{"fixture:41"});
+        book.update(UnlockedRecipesPacketPayload_PacketType.RemoveUnlockedRecipes, new String[]{"minecraft:41"});
         assertFalse(book.unlocked(cherry, true));
         assertTrue(book.unlocked(oak, true));
         book.update(UnlockedRecipesPacketPayload_PacketType.RemoveAllUnlockedRecipes, new String[0]);
         assertFalse(book.unlocked(oak, true));
+    }
+
+    private static CraftingRecipeStorage.Recipe vanilla(final CraftingRecipeStorage.Recipe recipe) {
+        return new CraftingRecipeStorage.Recipe(recipe.networkId(), recipe.name().replace("fixture:", "minecraft:"), recipe.station(), recipe.unlock(),
+            recipe.width(), recipe.height(), recipe.ingredients(), recipe.output(), recipe.shaped(), recipe.assumeSymmetry());
     }
 
     @Test
@@ -229,7 +237,7 @@ final class CraftingRecipeStorageTest {
         assertEquals("furnace", recipes.recipes().iterator().next().station());
         final BedrockItem[] grid = empty(4);
         grid[0] = new BedrockItem(17);
-        assertNull(recipes.find(grid, new int[]{28, 29, 30, 31}, 2));
+        assertNull(recipes.find(grid, new int[]{28, 29, 30, 31}, 2, Set.of("crafting_table")));
     }
 
     private static BedrockItem[] logs(final int count) {

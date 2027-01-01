@@ -17,6 +17,10 @@
  */
 package net.raphimc.viabedrock.api.resourcepack.definition;
 
+import com.viaversion.viaversion.libs.gson.JsonArray;
+import com.viaversion.viaversion.libs.gson.JsonElement;
+import com.viaversion.viaversion.libs.gson.JsonObject;
+import com.viaversion.viaversion.util.GsonUtil;
 import net.raphimc.viabedrock.ViaBedrock;
 import net.raphimc.viabedrock.api.resourcepack.ResourcePack;
 import net.raphimc.viabedrock.protocol.BedrockProtocol;
@@ -34,6 +38,7 @@ public class ModelDefinitions {
     private final Map<String, BedrockGeometryModel> entityModels = new HashMap<>();
     private final Map<String, BedrockGeometryModel> blockModels = new HashMap<>();
     private final Map<String, LegacyModel> legacyModels = new HashMap<>();
+    private final Map<String, BlockGeometryDefinition> blockGeometries = new HashMap<>();
 
     public ModelDefinitions(final ResourcePackStorage resourcePackStorage) {
         final var vanilla = BedrockProtocol.MAPPINGS.getBedrockVanillaResourcePacks();
@@ -41,7 +46,11 @@ public class ModelDefinitions {
             final boolean serverPack = vanilla == null || !vanilla.contains(pack);
             for (String modelPath : pack.content().getFilesDeep("models/", ".json")) {
                 try {
-                    for (BedrockGeometryModel bedrockGeometry : BedrockGeometryParser.parse(pack.content().getString(modelPath))) {
+                    final String json = pack.content().getString(modelPath);
+                    if (serverPack) {
+                        this.readBlockGeometries(json);
+                    }
+                    for (BedrockGeometryModel bedrockGeometry : BedrockGeometryParser.parse(json)) {
                         if (modelPath.startsWith("models/entity/")) {
                             this.entityModels.put(bedrockGeometry.getIdentifier(), bedrockGeometry);
                         } else if (serverPack && modelPath.equals("models/mobs.json")) {
@@ -55,6 +64,27 @@ public class ModelDefinitions {
                 }
             }
         }
+    }
+
+    /** Blocks can use a geometry from any folder. Keep its source for the details that the parsed model leaves out. */
+    private void readBlockGeometries(final String json) {
+        final JsonObject file = GsonUtil.getGson().fromJson(json.trim(), JsonObject.class);
+        if (!(file.get("minecraft:geometry") instanceof JsonArray geometries)) {
+            return;
+        }
+        for (final JsonElement element : geometries) {
+            final JsonObject single = new JsonObject();
+            final JsonArray list = new JsonArray();
+            list.add(element);
+            single.add("minecraft:geometry", list);
+            for (final BedrockGeometryModel model : BedrockGeometryParser.parse(single)) {
+                this.blockGeometries.put(model.getIdentifier(), new BlockGeometryDefinition(model, element.getAsJsonObject()));
+            }
+        }
+    }
+
+    public BlockGeometryDefinition getBlockGeometry(final String name) {
+        return this.blockGeometries.get(name);
     }
 
     public LegacyModel getLegacyMobModel(final String identifier) {
@@ -71,6 +101,9 @@ public class ModelDefinitions {
 
     public Map<String, BedrockGeometryModel> entityModels() {
         return Collections.unmodifiableMap(this.entityModels);
+    }
+
+    public record BlockGeometryDefinition(BedrockGeometryModel model, JsonObject source) {
     }
 
     public record LegacyModel(BedrockGeometryModel geometry, ResourcePack pack) {

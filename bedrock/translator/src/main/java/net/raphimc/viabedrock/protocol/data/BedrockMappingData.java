@@ -24,6 +24,7 @@ import com.google.common.collect.Multimap;
 import com.viaversion.nbt.io.NBTIO;
 import com.viaversion.nbt.limiter.TagLimiter;
 import com.viaversion.nbt.stringified.SNBT;
+import com.viaversion.nbt.tag.ByteTag;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.IntArrayTag;
 import com.viaversion.nbt.tag.IntTag;
@@ -214,7 +215,7 @@ public class BedrockMappingData extends MappingDataBase {
         }
 
         { // Java misc
-            this.javaRegistries = this.readNbt("java/registries.nbt");
+            this.javaRegistries = sortEntries(this.readNbt("java/registries.nbt"));
             this.javaTags = this.readNbt("java/tags.nbt");
 
             final JsonArray javaCommandArgumentTypesJson = javaViaMappingJson.getAsJsonArray("argumenttypes");
@@ -1059,6 +1060,8 @@ public class BedrockMappingData extends MappingDataBase {
                             state = new IntTag(value.getAsBigDecimal().intValueExact());
                         } else if (value.isString()) {
                             state = new StringTag(value.getAsString());
+                        } else if (value.isBoolean()) {
+                            state = new ByteTag((byte) (value.getAsBoolean() ? 1 : 0));
                         } else {
                             throw new IllegalArgumentException("Unsupported block trait value " + value + " for " + propertyName);
                         }
@@ -1363,6 +1366,22 @@ public class BedrockMappingData extends MappingDataBase {
 
     public int maxStackSize(final String bedrockIdentifier) {
         return this.bedrockMaxStackSizes.getOrDefault(bedrockIdentifier, 64);
+    }
+
+    // The ids in the tags count every registry in alphabetical order.
+    private static CompoundTag sortEntries(final CompoundTag registries) {
+        final CompoundTag sorted = new CompoundTag();
+        for (Map.Entry<String, Tag> registry : registries.entrySet()) {
+            final CompoundTag entries = new CompoundTag();
+            new java.util.TreeMap<>(((CompoundTag) registry.getValue()).getValue()).forEach(entries::put);
+            sorted.put(registry.getKey(), entries);
+        }
+        return sorted;
+    }
+
+    /** @return the durability the item has on Bedrock or 0 if it can't break */
+    public int maxDurability(final String bedrockIdentifier) {
+        return this.bedrockMaxDurabilities.getOrDefault(bedrockIdentifier, 0);
     }
 
     /** @return the durability the item has on Bedrock if Java's own differs, else null */

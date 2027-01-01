@@ -23,6 +23,7 @@ import com.viaversion.viaversion.util.Key;
 import net.raphimc.viabedrock.api.resourcepack.ResourcePack;
 import net.raphimc.viabedrock.api.resourcepack.content.Content;
 import net.raphimc.viabedrock.api.resourcepack.definition.TextureDefinitions;
+import net.raphimc.viabedrock.api.resourcepack.definition.VanillaTextures;
 import net.raphimc.viabedrock.api.util.StringUtil;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
 
@@ -34,6 +35,13 @@ import java.util.function.Supplier;
 public class CustomItemTextureResourceRewriter extends ItemModelResourceRewriter {
 
     private static final String SUB_FOLDER = "item_textures";
+
+    public static final String HANDHELD = "handheld_";
+
+    private static byte[] vanillaPicture(final String path) {
+        final String texture = VanillaTextures.javaTexture(path);
+        return texture == null ? null : VanillaTextures.png(texture);
+    }
 
     public static ItemModel getItemModel(final String itemTextureName) {
         return new ItemModel(Key.of("viabedrock", SUB_FOLDER + '/' + StringUtil.makeIdentifierValueSafe(itemTextureName)));
@@ -54,19 +62,30 @@ public class CustomItemTextureResourceRewriter extends ItemModelResourceRewriter
         final ItemModelContent javaContent = new ItemModelContent(name);
         for (int i = 0; i < itemTextureDefinitions.size(); i++) {
             final TextureDefinitions.ItemTextureDefinition itemTextureDefinition = itemTextureDefinitions.get(i);
+            boolean found = false;
             for (ResourcePack pack : resourcePackStorage.getPackStackTopToBottom()) {
                 final Content.LazyImage texture = pack.content().getShortnameImage(itemTextureDefinition.texturePath());
                 if (texture != null) {
                     javaContent.putPngImage("assets/viabedrock/textures/" + this.getJavaTexturePath(itemTextureDefinition.texturePath()) + ".png", texture);
+                    found = true;
                     break;
                 }
             }
+            final byte[] vanilla = found ? null : vanillaPicture(itemTextureDefinition.texturePath());
+            if (vanilla != null) {
+                javaContent.put("assets/viabedrock/textures/" + this.getJavaTexturePath(itemTextureDefinition.texturePath()) + ".png", vanilla);
+            }
+
             final JsonObject itemModel = new JsonObject();
             itemModel.addProperty("parent", "minecraft:item/generated");
             final JsonObject layer0 = new JsonObject();
             layer0.addProperty("layer0", "viabedrock:" + this.getJavaTexturePath(itemTextureDefinition.texturePath()));
             itemModel.add("textures", layer0);
             javaContent.putModel(String.valueOf(i), itemModel);
+            // Tools and weapons are held by their handle
+            final JsonObject handheldModel = itemModel.deepCopy();
+            handheldModel.addProperty("parent", "minecraft:item/handheld");
+            javaContent.putModel(HANDHELD + i, handheldModel);
         }
         javaContent.generateItemDefinition();
         return javaContent;

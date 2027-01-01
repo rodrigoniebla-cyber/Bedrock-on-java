@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.api.util;
 
+import net.raphimc.viabedrock.api.model.container.AnvilContainer;
 import com.viaversion.viaversion.api.minecraft.GlobalBlockPosition;
 import net.raphimc.viabedrock.api.model.container.CrafterContainer;
 import com.viaversion.nbt.tag.Tag;
@@ -142,6 +143,8 @@ public final class PacketFactory {
         containerSetContent.send(BedrockProtocol.class);
         if (container instanceof CrafterContainer crafter) {
             crafter.sendJavaPreview();
+        } else if (container instanceof AnvilContainer anvil) {
+            anvil.sendJavaCost();
         }
     }
 
@@ -164,6 +167,9 @@ public final class PacketFactory {
         containerSetSlot.write(Types.SHORT, (short) container.javaSlot(bedrockSlot)); // slot
         containerSetSlot.write(VersionedTypes.V26_4.item, container.getJavaItem(bedrockSlot)); // item
         containerSetSlot.send(BedrockProtocol.class);
+        if (container instanceof AnvilContainer anvil) {
+            anvil.sendJavaCost();
+        }
     }
 
     public static ClientboundPackets26_4 javaCreativeCursorRollbackPacketType() {

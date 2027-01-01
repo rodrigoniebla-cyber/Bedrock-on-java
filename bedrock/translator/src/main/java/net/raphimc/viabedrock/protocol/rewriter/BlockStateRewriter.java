@@ -76,6 +76,33 @@ public class BlockStateRewriter implements StorableObject {
         properties.put("minecraft:multi_block_part", values);
     }
 
+    /** @return the names of the state groups a trait turns on or null if they can't be read */
+    static List<String> enabledTraitStates(final String trait, final Tag enabledStates) {
+        final List<String> enabled = new ArrayList<>();
+        if (enabledStates instanceof CompoundTag compound) {
+            for (final Map.Entry<String, Tag> entry : compound) {
+                if (entry.getValue() instanceof NumberTag number && number.asByte() != 0) {
+                    enabled.add(Key.namespaced(entry.getKey()));
+                }
+            }
+        } else if (enabledStates instanceof ListTag<?> list) {
+            for (final Tag entry : list) {
+                if (entry instanceof StringTag name) {
+                    enabled.add(Key.namespaced(name.getValue()));
+                }
+            }
+        } else if (!trait.equals("minecraft:connection")) {
+            return null;
+        }
+        if (enabled.isEmpty() && trait.equals("minecraft:connection")) {
+            // Cardinal connections are the only valid state group for this trait.
+            enabled.add("minecraft:cardinal_connections");
+        }
+        return enabled;
+    }
+
+    private final Map<String, CraftingTable> craftingTables = new HashMap<>();
+
     public BlockStateRewriter(final BlockProperties[] blockProperties, final boolean hashedRuntimeBlockIds) {
         this.blockStateIdMappings.defaultReturnValue(-1);
         this.legacyBlockStateIdMappings.defaultReturnValue(-1);
@@ -116,6 +143,19 @@ public class BlockStateRewriter implements StorableObject {
                 throw new IllegalStateException("Missing menu_category tag for " + blockProperty.getKey());
             }
 
+            if (blockProperty.getValue().get("components") instanceof CompoundTag components
+                && components.get("minecraft:crafting_table") instanceof CompoundTag table) {
+                final Set<String> recipeTags = new LinkedHashSet<>();
+                if (table.get("crafting_tags") instanceof ListTag<?> names) {
+                    for (Object name : names) {
+                        if (name instanceof StringTag nameTag) {
+                            recipeTags.add(nameTag.getValue());
+                        }
+                    }
+                }
+                this.craftingTables.put(blockProperty.getKey(), new CraftingTable(recipeTags, table.getString("table_name", "")));
+            }
+
             final Map<String, Set<Tag>> propertiesMap = new LinkedHashMap<>();
             final ListTag<CompoundTag> properties = blockProperty.getValue().getListTag("properties", CompoundTag.class);
             if (properties != null) { // https://wiki.bedrock.dev/blocks/block-states.html
@@ -143,30 +183,22 @@ public class BlockStateRewriter implements StorableObject {
                         }
                         final Map<String, Map<String, Set<Tag>>> traitStateProperties = BedrockProtocol.MAPPINGS.getBedrockBlockTraits().get(name);
                         if (traitStateProperties == null) {
-                            throw new RuntimeException("Missing block trait state properties for " + name);
+                            ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Unknown block trait " + name + " on " + blockProperty.getKey() + ": " + trait);
+                            continue;
                         }
 
-                        Tag enabledStates = trait.get("enabled_states");
-                        if (enabledStates == null && name.equals("minecraft:connection")) {
-                            // Cardinal connections are the only valid state group for this trait.
-                            final CompoundTag defaults = new CompoundTag();
-                            defaults.putByte("minecraft:cardinal_connections", (byte) 1);
-                            enabledStates = defaults;
+                        final List<String> enabledStates = enabledTraitStates(name, trait.get("enabled_states"));
+                        if (enabledStates == null) {
+                            ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Unreadable block trait " + name + " on " + blockProperty.getKey() + ": " + trait);
+                            continue;
                         }
-                        if (enabledStates instanceof CompoundTag enabledStatesTag) {
-                            for (Map.Entry<String, Tag> tag : enabledStatesTag) {
-                                final String key = Key.namespaced(tag.getKey());
-                                final boolean enabled = tag.getValue() instanceof ByteTag && ((ByteTag) tag.getValue()).asByte() != 0;
-                                if (enabled) {
-                                    final Map<String, Set<Tag>> stateProperties = traitStateProperties.get(key);
-                                    if (stateProperties == null) {
-                                        throw new RuntimeException("Missing block trait state properties for trait " + name + " and enabled state " + key);
-                                    }
-                                    propertiesMap.putAll(stateProperties);
-                                }
+                        for (final String key : enabledStates) {
+                            final Map<String, Set<Tag>> stateProperties = traitStateProperties.get(key);
+                            if (stateProperties == null) {
+                                ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Unknown state " + key + " of block trait " + name + " on " + blockProperty.getKey());
+                                continue;
                             }
-                        } else {
-                            throw new RuntimeException("Missing enabled_states tag for trait " + name);
+                            propertiesMap.putAll(stateProperties);
                         }
                     }
                 }
@@ -373,6 +405,16 @@ public class BlockStateRewriter implements StorableObject {
     }
 
     // All age variants share one descriptor per species. Only the growing end uses the age state.
+    /** @return the crafting table of an add-on or null */
+    public CraftingTable craftingTable(final int bedrockBlockStateId) {
+        final BlockState state = this.blockState(bedrockBlockStateId);
+        return state != null ? this.craftingTables.get(state.namespacedIdentifier()) : null;
+    }
+
+    /** @param name the title, which can be a translation key or empty */
+    public record CraftingTable(Set<String> recipeTags, String name) {
+    }
+
     public record VerticalPlant(int direction, int stem) {
     }
 

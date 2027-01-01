@@ -189,7 +189,14 @@ public final class InventoryPackets {
                 case MINECART_CHEST -> container = ChestContainer.minecart(wrapper.user(), containerId, title);
                 case CONTAINER -> container = new ChestContainer(wrapper.user(), containerId, title, position,
                     blockContainerSize(blockTag, blockEntity), blockTag);
-                case WORKBENCH -> container = new CraftingTableContainer(wrapper.user(), containerId, new TranslationComponent("container.crafting"));
+                case WORKBENCH -> {
+                    final BlockStateRewriter.CraftingTable table = blockStateRewriter.craftingTable(chunkTracker.getBlockState(position));
+                    container = new CraftingTableContainer(wrapper.user(), containerId, table == null || table.name().isEmpty()
+                        ? new TranslationComponent("container.crafting")
+                        : TextUtil.stringToTextComponent(wrapper.user().get(ResourcePackStorage.class).getTexts().translate(table.name())),
+                        table == null ? CraftingTableContainer.VANILLA_STATIONS : table.recipeTags());
+                    wrapper.user().get(CraftingRecipeStorage.class).book().setStations(container.craftingStations());
+                }
                 case ANVIL -> container = new AnvilContainer(wrapper.user(), containerId, new TranslationComponent("container.repair"), position);
                 case ENCHANTMENT -> container = new EnchantingContainer(wrapper.user(), containerId, new TranslationComponent("container.enchant"), position);
                 // A hopper minecart is also opened as a hopper, but there is no hopper block where it is.

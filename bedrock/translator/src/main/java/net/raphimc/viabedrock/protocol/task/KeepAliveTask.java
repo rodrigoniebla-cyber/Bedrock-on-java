@@ -36,7 +36,8 @@ public class KeepAliveTask implements Runnable {
             final State state = info.getProtocolInfo().getServerState();
             if ((state == State.PLAY || state == State.CONFIGURATION) && info.getProtocolInfo().getPipeline().contains(BedrockProtocol.class)) {
                 info.getChannel().eventLoop().submit(() -> {
-                    if (!info.getChannel().isActive()) {
+                    // Java can't answer while it changes between configuration and play, and disconnects if it has to
+                    if (!info.getChannel().isActive() || info.getProtocolInfo().getClientState() != info.getProtocolInfo().getServerState()) {
                         return;
                     }
 

@@ -53,7 +53,7 @@ public final class CrafterContainer extends Container {
     }
 
     public void sendJavaPreview() {
-        final CraftingRecipeStorage.Match match = this.user.get(CraftingRecipeStorage.class).find(this.getItems(), GRID, 3);
+        final CraftingRecipeStorage.Match match = this.user.get(CraftingRecipeStorage.class).find(this.getItems(), GRID, 3, this.craftingStations());
         final PacketWrapper setSlot = PacketWrapper.create(ClientboundPackets26_4.CONTAINER_SET_SLOT, this.user);
         setSlot.write(Types.VAR_INT, (int) this.javaContainerId()); // container id
         setSlot.write(Types.VAR_INT, 0); // revision

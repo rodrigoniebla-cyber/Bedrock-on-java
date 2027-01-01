@@ -41,40 +41,74 @@ public final class AnvilCombine {
      */
     public static BedrockItem combine(final BedrockItem input, final String inputName, final BedrockItem material,
                                       final String materialName, final String rename) {
+        return combine(input, inputName, material, materialName, rename, Repair.NONE).item();
+    }
+
+    public static Result combine(final BedrockItem input, final String inputName, final BedrockItem material,
+                                 final String materialName, final String rename, final Repair repair) {
         if (input.isEmpty()) {
-            return BedrockItem.empty();
+            return Result.NONE;
         }
+        int cost = repairCost(input) + (material.isEmpty() ? 0 : repairCost(material));
+        int used = 1;
         final CompoundTag tag = input.tag() != null ? input.tag().copy() : new CompoundTag();
         boolean changed = false;
 
         if (!material.isEmpty()) {
             final boolean book = "minecraft:enchanted_book".equals(materialName);
-            if (input.amount() != 1 || !(book || material.identifier() == input.identifier())
-                || material.tag() == null || !(material.tag().get("ench") instanceof ListTag<?> added)) {
-                return BedrockItem.empty();
+            final boolean sameItem = material.identifier() == input.identifier();
+            if (input.amount() != 1) {
+                return Result.NONE;
             }
-            final ListTag<CompoundTag> enchantments = enchantments(tag);
             boolean applied = false;
-            for (Object entry : added) {
-                applied |= add(enchantments, (CompoundTag) entry, inputName);
+            int damage = damage(input);
+            if (damage > 0 && repair.perMaterial() > 0) {
+                used = 0;
+                while (used < material.amount() && damage > 0) {
+                    damage -= repair.perMaterial();
+                    used++;
+                }
+                cost += used;
+                applied = true;
+            } else if (damage > 0 && sameItem && repair.maxDurability() > 0) {
+                damage -= repair.maxDurability() - damage(material) + repair.maxDurability() * 12 / 100;
+                cost += 2;
+                applied = true;
+            }
+            if (applied) {
+                tag.putInt("Damage", Math.max(0, damage));
+            }
+            if ((book || sameItem) && material.tag() != null && material.tag().get("ench") instanceof ListTag<?> added) {
+                final ListTag<CompoundTag> enchantments = enchantments(tag);
+                for (Object entry : added) {
+                    final int levels = add(enchantments, (CompoundTag) entry, inputName);
+                    if (levels > 0) {
+                        cost += levels * levelCost(Enchant_Type.getByValue(((NumberTag) ((CompoundTag) entry).get("id")).asInt()), book);
+                        applied = true;
+                    }
+                }
+                if (!enchantments.isEmpty()) {
+                    tag.put("ench", enchantments);
+                }
             }
             if (!applied) {
-                return BedrockItem.empty();
+                return Result.NONE;
             }
-            tag.put("ench", enchantments);
             tag.putInt("RepairCost", Math.max(repairCost(input), repairCost(material)) * 2 + 1);
             changed = true;
         }
 
+        final boolean combined = changed;
+        boolean renamed = false;
         if (rename != null) {
             final CompoundTag display = tag.get("display") instanceof CompoundTag existing ? existing : new CompoundTag();
             final String current = display.getString("Name", "");
             if (rename.isBlank() && display.contains("Name")) {
                 display.remove("Name");
-                changed = true;
+                renamed = true;
             } else if (!rename.isBlank() && !rename.equals(current)) {
                 display.putString("Name", rename);
-                changed = true;
+                renamed = true;
             }
             if (display.isEmpty()) {
                 tag.remove("display");
@@ -83,12 +117,74 @@ public final class AnvilCombine {
             }
         }
 
-        if (!changed) {
-            return BedrockItem.empty();
+        if (!combined && !renamed) {
+            return Result.NONE;
+        }
+        if (renamed) {
+            cost++;
+            if (!combined) {
+                cost = Math.min(cost, 39); // a new name alone is never too expensive
+            }
         }
         final BedrockItem result = input.copy();
         result.setTag(tag.isEmpty() ? null : tag);
-        return result;
+        return new Result(result, cost, used);
+    }
+
+    private static int damage(final BedrockItem item) {
+        return item.tag() != null && item.tag().get("Damage") instanceof NumberTag damage ? damage.asInt() : 0;
+    }
+
+    /** @return what one level costs. Bedrock only charges for the levels that are added. */
+    private static int levelCost(final Enchant_Type type, final boolean book) {
+        final int cost = switch (type) {
+            case Protection, Sharpness, Efficiency, Power, Piercing, Loyalty -> 1;
+            case FireProtection, FeatherFalling, ProjectileProtection, Smite, BaneOfArthropods, Knockback, Unbreaking,
+                 QuickCharge, Density, Impaling, Lunge -> 2;
+            case Thorns, Infinity, SilkTouch, CurseOfBinding, CurseOfVanishing, Channeling, SoulSpeed, SwiftSneak -> 8;
+            default -> 4;
+        };
+        return book ? Math.max(1, cost / 2) : cost;
+    }
+
+    /** @return the item that repairs it, or a tag that starts with #. Null if only the same item does. */
+    public static String repairMaterial(final String itemName) {
+        final String item = itemName.substring(itemName.indexOf(':') + 1);
+        return switch (item) {
+            case "turtle_helmet" -> "minecraft:turtle_scute";
+            case "wolf_armor" -> "minecraft:armadillo_scute";
+            case "elytra" -> "minecraft:phantom_membrane";
+            case "mace" -> "minecraft:breeze_rod";
+            case "shield" -> "#minecraft:planks";
+            default -> !item.contains("_") ? null : switch (item.substring(0, item.indexOf('_'))) {
+                case "wooden" -> "#minecraft:planks";
+                case "stone" -> "#minecraft:stone_tool_materials";
+                case "leather" -> "minecraft:leather";
+                case "copper" -> "minecraft:copper_ingot";
+                case "iron", "chainmail" -> "minecraft:iron_ingot";
+                case "golden" -> "minecraft:gold_ingot";
+                case "diamond" -> "minecraft:diamond";
+                case "netherite" -> "minecraft:netherite_ingot";
+                default -> null;
+            };
+        };
+    }
+
+    /**
+     * @param maxDurability 0 if the item can't break
+     * @param perMaterial   how much one material item repairs, 0 if it isn't a repair material
+     */
+    public record Repair(int maxDurability, int perMaterial) {
+
+        static final Repair NONE = new Repair(0, 0);
+
+    }
+
+    /** @param used how many material items it takes */
+    public record Result(BedrockItem item, int cost, int used) {
+
+        static final Result NONE = new Result(BedrockItem.empty(), 0, 0);
+
     }
 
     private static int repairCost(final BedrockItem item) {
@@ -105,13 +201,13 @@ public final class AnvilCombine {
         return list;
     }
 
-    private static boolean add(final ListTag<CompoundTag> enchantments, final CompoundTag added, final String itemName) {
+    private static int add(final ListTag<CompoundTag> enchantments, final CompoundTag added, final String itemName) {
         if (!(added.get("id") instanceof NumberTag id) || !(added.get("lvl") instanceof NumberTag level)) {
-            return false;
+            return 0;
         }
         final Enchant_Type type = Enchant_Type.getByValue(id.asInt());
         if (type == null || !applies(type, itemName)) {
-            return false;
+            return 0;
         }
         for (CompoundTag existing : enchantments) {
             final int existingId = ((NumberTag) existing.get("id")).asInt();
@@ -119,18 +215,18 @@ public final class AnvilCombine {
                 final int old = ((NumberTag) existing.get("lvl")).asInt();
                 final int combined = old == level.asInt() ? Math.max(old, Math.min(maxLevel(type), old + 1)) : Math.max(old, level.asInt());
                 existing.putShort("lvl", (short) combined);
-                return combined != old;
+                return combined - old;
             }
             final Enchant_Type existingType = Enchant_Type.getByValue(existingId);
             if (EXCLUSIVE.stream().anyMatch(group -> group.contains(type) && group.contains(existingType))) {
-                return false;
+                return 0;
             }
         }
         final CompoundTag entry = new CompoundTag();
         entry.putShort("id", (short) id.asInt());
         entry.putShort("lvl", (short) level.asInt());
         enchantments.add(entry);
-        return true;
+        return level.asInt();
     }
 
     private static int maxLevel(final Enchant_Type type) {

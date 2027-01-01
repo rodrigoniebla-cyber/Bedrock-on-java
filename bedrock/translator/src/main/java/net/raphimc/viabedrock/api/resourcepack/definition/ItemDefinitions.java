@@ -65,6 +65,7 @@ public class ItemDefinitions {
     public void addFromNetworkTag(final String identifier, final CompoundTag tag) {
         final ItemDefinition itemDefinition = new ItemDefinition(identifier);
         if (tag.get("components") instanceof CompoundTag components) {
+            itemDefinition.components = components;
             if (components.get("item_properties") instanceof CompoundTag itemProperties) {
                 if (itemProperties.get("minecraft:icon") instanceof CompoundTag icon) {
                     if (icon.get("textures") instanceof CompoundTag texture) {
@@ -104,6 +105,7 @@ public class ItemDefinitions {
         private String iconComponent;
         private String displayNameComponent;
         private Integer maxStackSize;
+        private CompoundTag components;
 
         public ItemDefinition(final String identifier) {
             this.identifier = identifier;
@@ -119,6 +121,11 @@ public class ItemDefinitions {
 
         public String displayNameComponent() {
             return this.displayNameComponent;
+        }
+
+        /** @return what the server sent about the item or null */
+        public CompoundTag components() {
+            return this.components;
         }
 
         public Integer maxStackSize() {

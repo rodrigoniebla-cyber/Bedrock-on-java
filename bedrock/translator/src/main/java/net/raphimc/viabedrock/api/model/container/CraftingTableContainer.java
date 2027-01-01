@@ -9,6 +9,7 @@
  */
 package net.raphimc.viabedrock.api.model.container;
 
+import java.util.Set;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
@@ -22,9 +23,20 @@ import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 /** Java crafting-table view backed by Bedrock's player-only UI container. */
 public final class CraftingTableContainer extends Container {
 
-    public CraftingTableContainer(final UserConnection user, final byte containerId, final TextComponent title) {
+    public static final Set<String> VANILLA_STATIONS = Set.of("crafting_table");
+
+    private final Set<String> stations;
+
+    /** @param stations the recipe tags of the table. Add-ons can make tables with recipes of their own. */
+    public CraftingTableContainer(final UserConnection user, final byte containerId, final TextComponent title, final Set<String> stations) {
         // Crafting tables do not have a block-entity tag, so Bedrock's close packet owns their lifetime.
         super(user, containerId, ContainerType.WORKBENCH, title, null, 10);
+        this.stations = stations;
+    }
+
+    @Override
+    public Set<String> craftingStations() {
+        return this.stations;
     }
 
     @Override

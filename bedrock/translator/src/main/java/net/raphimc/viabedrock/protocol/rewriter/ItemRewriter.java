@@ -17,6 +17,11 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter;
 
+import net.raphimc.viabedrock.protocol.rewriter.resourcepack.SpawnEggResourceRewriter;
+import net.raphimc.viabedrock.protocol.rewriter.item.CustomItemComponents;
+import net.raphimc.viabedrock.api.resourcepack.definition.EntityDefinitions;
+import net.raphimc.viabedrock.api.resourcepack.definition.VanillaTextures;
+import com.viaversion.viaversion.api.minecraft.item.data.ItemModel;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.viaversion.nbt.tag.CompoundTag;
@@ -276,18 +281,25 @@ public class ItemRewriter extends StoredObject {
                     data.set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt(resourcePackStorage.getTexts().get("item." + Key.stripMinecraftNamespace(identifier) + ".name")));
                 }
 
+                CustomItemComponents.apply(data, itemDefinition.components(), itemDefinition.maxStackSize() != null ? itemDefinition.maxStackSize() : 64,
+                    CustomAttachableResourceRewriter.getArmorModel(resourcePackStorage, identifier));
                 if (resourcePackStorage.getAttachables().attachables().containsKey(identifier) && resourcePackStorage.isLoadedOnJavaClient() && resourcePackStorage.getConverterData().containsKey("ca_" + identifier + "_default")) {
                     data.set(StructuredDataKey.ITEM_MODEL, CustomAttachableResourceRewriter.getItemModel(identifier));
                     data.set(StructuredDataKey.CUSTOM_MODEL_DATA1_21_4, CustomAttachableResourceRewriter.getCustomModelData("default"));
                 } else if (itemDefinition.iconComponent() != null && resourcePackStorage.isLoadedOnJavaClient()
                         && resourcePackStorage.getTextures().itemTextures().containsKey(itemDefinition.iconComponent())) {
                     data.set(StructuredDataKey.ITEM_MODEL, CustomItemTextureResourceRewriter.getItemModel(itemDefinition.iconComponent()));
-                    data.set(StructuredDataKey.CUSTOM_MODEL_DATA1_21_4, CustomItemTextureResourceRewriter.getCustomModelData("0"));
+                    data.set(StructuredDataKey.CUSTOM_MODEL_DATA1_21_4, CustomItemTextureResourceRewriter.getCustomModelData(
+                        itemDefinition.components() != null && itemDefinition.components().contains("minecraft:hand_equipped") ? CustomItemTextureResourceRewriter.HANDHELD + "0" : "0"));
+                } else if (vanillaItemModel(itemDefinition.iconComponent()) != null) {
+                    data.set(StructuredDataKey.ITEM_MODEL, vanillaItemModel(itemDefinition.iconComponent()));
                 } else if (!isBlock) {
                     data.set(StructuredDataKey.LORE, new Tag[]{TextUtil.stringToNbt("§7[ViaBedrock] Custom item: " + identifier)});
                 }
             } else if (isBlock) {
                 data.set(StructuredDataKey.ITEM_NAME, customBlockName(resourcePackStorage, identifier));
+            } else if (resourcePackStorage.getEntities().spawnEggs().containsKey(identifier)) {
+                this.spawnEgg(resourcePackStorage, identifier, data);
             } else {
                 ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Missing bedrock -> java item mapping for " + identifier);
                 data.set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt("§cMissing item: " + identifier));
@@ -351,6 +363,36 @@ public class ItemRewriter extends StoredObject {
             mapping = candidate;
         }
         return mapping;
+    }
+
+    private void spawnEgg(final ResourcePackStorage packs, final String identifier, final StructuredDataContainer data) {
+        final EntityDefinitions.SpawnEgg egg = packs.getEntities().spawnEggs().get(identifier);
+        final String entity = identifier.substring(0, identifier.length() - "_spawn_egg".length());
+        final String key = "item.spawn_egg.entity." + entity + ".name";
+        String name = packs.getTexts().get(key);
+        if (name.equals(key)) {
+            final String entityKey = "entity." + entity + ".name";
+            name = packs.getTexts().get(entityKey);
+            name = "Spawn " + (name.equals(entityKey) ? entity : name);
+        }
+        data.set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt(name));
+        if (!packs.isLoadedOnJavaClient()) {
+            return;
+        }
+        if (egg.texture() == null) {
+            data.set(StructuredDataKey.ITEM_MODEL, SpawnEggResourceRewriter.getItemModel(identifier));
+            data.set(StructuredDataKey.CUSTOM_MODEL_DATA1_21_4, SpawnEggResourceRewriter.getCustomModelData("egg"));
+        } else if (packs.getTextures().itemTextures().containsKey(egg.texture())) {
+            data.set(StructuredDataKey.ITEM_MODEL, CustomItemTextureResourceRewriter.getItemModel(egg.texture()));
+            data.set(StructuredDataKey.CUSTOM_MODEL_DATA1_21_4, CustomItemTextureResourceRewriter.getCustomModelData(String.valueOf(egg.textureIndex())));
+        }
+    }
+
+    /** Custom items can use the icon of an item from the base game. */
+    private static ItemModel vanillaItemModel(final String icon) {
+        final String texture = icon == null ? null : VanillaTextures.javaTexture(VanillaTextures.itemPath(icon));
+        final String item = texture == null ? null : "minecraft:" + texture.substring(texture.indexOf('/') + 1);
+        return BedrockProtocol.MAPPINGS.getJavaItems().containsKey(item) ? new ItemModel(Key.of(item)) : null;
     }
 
     private static Tag customBlockName(final ResourcePackStorage packs, final String identifier) {
@@ -447,6 +489,19 @@ public class ItemRewriter extends StoredObject {
         return identifier != null && identifier.startsWith("minecraft:")
             && (identifier.equals("minecraft:boat") || identifier.equals("minecraft:chest_boat")
                 || identifier.endsWith("_boat") || identifier.endsWith("_raft"));
+    }
+
+    /** @return whether an add-on made the item, so that Java only gets a stand-in for it */
+    public boolean isCustom(final String identifier) {
+        return !BedrockProtocol.MAPPINGS.getBedrockToJavaBlockItems().containsKey(identifier)
+            && !BedrockProtocol.MAPPINGS.getBedrockToJavaMetaItems().containsKey(identifier);
+    }
+
+    /** @return what the server sent about the item or null */
+    public CompoundTag components(final String identifier) {
+        final ResourcePackStorage resourcePacks = this.user().get(ResourcePackStorage.class);
+        final ItemDefinitions.ItemDefinition definition = resourcePacks != null ? resourcePacks.getItems().get(identifier) : null;
+        return definition != null ? definition.components() : null;
     }
 
     public int maxStackSize(final BedrockItem bedrockItem) {

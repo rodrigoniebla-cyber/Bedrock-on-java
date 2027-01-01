@@ -119,7 +119,7 @@ public abstract class Content {
     }
 
     public LazyImage getShortnameImage(final String path) {
-        return this.getImage(this.getFullPath(path, "png", "jpg"));
+        return this.getImage(this.getFullPath(path, "png", "tga", "jpg", "jpeg"));
     }
 
     public LazyImage getImage(final String path) {
@@ -131,7 +131,14 @@ public abstract class Content {
         final boolean isPng = bytes.length > 8 && bytes[0] == (byte) 0x89 && bytes[1] == (byte) 0x50 && bytes[2] == (byte) 0x4E && bytes[3] == (byte) 0x47 && bytes[4] == (byte) 0x0D && bytes[5] == (byte) 0x0A && bytes[6] == (byte) 0x1A && bytes[7] == (byte) 0x0A;
         final boolean isJpg = bytes.length > 2 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xD8 && bytes[2] == (byte) 0xFF;
         if (!isPng && !isJpg) {
-            return null;
+            // Targa files have no signature, so the name decides.
+            final BufferedImage targa = path.toLowerCase(Locale.ROOT).endsWith(".tga") ? TgaImage.read(bytes) : null;
+            if (targa == null) {
+                return null;
+            }
+            final LazyImage image = new LazyImage(bytes, "tga");
+            image.image = targa;
+            return image;
         }
 
         return new LazyImage(bytes, isPng ? "png" : "jpg");

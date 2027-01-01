@@ -30,6 +30,7 @@ import org.cube.converter.converter.enums.RotationType;
 import org.cube.converter.model.impl.bedrock.BedrockGeometryModel;
 import org.cube.converter.model.impl.java.JavaItemModel;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -53,6 +54,41 @@ public class CustomAttachableResourceRewriter extends ItemModelResourceRewriter 
         }
     }
 
+    /** @return the equipment model that shows the armor on a player or null */
+    public static String getArmorModel(final ResourcePackStorage storage, final String identifier) {
+        return storage.isLoadedOnJavaClient() && storage.getConverterData().containsKey("armor_" + identifier)
+            ? "viabedrock:" + SUB_FOLDER + '/' + StringUtil.makeIdentifierValueSafe(identifier) : null;
+    }
+
+    /** Both games lay out the picture of worn armor in the same way. */
+    private void putArmor(final ResourcePackStorage storage, final ItemModelContent output, final String identifier, final String path) {
+        byte[] png = null;
+        for (final ResourcePack pack : storage.getPackStackTopToBottom()) {
+            final Content.LazyImage image = pack.content().getShortnameImage(path);
+            if (image != null) {
+                png = image.getPngBytes();
+                break;
+            }
+        }
+        if (png == null) {
+            return;
+        }
+        final String name = SUB_FOLDER + '/' + StringUtil.makeIdentifierValueSafe(identifier);
+        final JsonObject layers = new JsonObject();
+        for (final String layer : List.of("humanoid", "humanoid_leggings")) {
+            output.put("assets/viabedrock/textures/entity/equipment/" + layer + '/' + name + ".png", png);
+            final JsonObject texture = new JsonObject();
+            texture.addProperty("texture", "viabedrock:" + name);
+            final JsonArray list = new JsonArray();
+            list.add(texture);
+            layers.add(layer, list);
+        }
+        final JsonObject equipment = new JsonObject();
+        equipment.add("layers", layers);
+        output.putJson("assets/viabedrock/equipment/" + name + ".json", equipment);
+        storage.getConverterData().put("armor_" + identifier, true);
+    }
+
     private Content handleAttachableDefinition(final ResourcePackStorage resourcePackStorage, final AttachableDefinitions.AttachableDefinition attachableDefinition) {
         final ItemModelContent javaContent = new ItemModelContent(attachableDefinition.identifier());
         for (String bedrockPath : attachableDefinition.attachableData().getTextures().values()) {
@@ -65,6 +101,10 @@ public class CustomAttachableResourceRewriter extends ItemModelResourceRewriter 
             }
         }
         for (Map.Entry<String, String> modelEntry : attachableDefinition.attachableData().getGeometries().entrySet()) {
+            final String armorTexture = attachableDefinition.attachableData().getTextures().get(modelEntry.getKey());
+            if (armorTexture != null && modelEntry.getKey().equals("default") && modelEntry.getValue().contains(".armor")) {
+                this.putArmor(resourcePackStorage, javaContent, attachableDefinition.identifier(), armorTexture);
+            }
             final BedrockGeometryModel bedrockGeometry = resourcePackStorage.getModels().entityModels().get(modelEntry.getValue());
             if (bedrockGeometry == null) {
                 continue;

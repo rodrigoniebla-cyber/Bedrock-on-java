@@ -2,20 +2,20 @@
   "minecraft:connection": {
     "minecraft:cardinal_connections": {
       "minecraft:connection_north": [
-        "false",
-        "true"
+        false,
+        true
       ],
       "minecraft:connection_east": [
-        "false",
-        "true"
+        false,
+        true
       ],
       "minecraft:connection_south": [
-        "false",
-        "true"
+        false,
+        true
       ],
       "minecraft:connection_west": [
-        "false",
-        "true"
+        false,
+        true
       ]
     }
   },

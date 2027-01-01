@@ -139,6 +139,10 @@ public class ResourcePackStorage implements StorableObject {
         finish.run();
     }
 
+    public boolean isBedrockStackFinishedSent() {
+        return this.bedrockStackFinishedSent.get();
+    }
+
     public boolean markBedrockStackFinishedSent() {
         return this.bedrockStackFinishedSent.compareAndSet(false, true);
     }
@@ -199,6 +203,20 @@ public class ResourcePackStorage implements StorableObject {
         return this.renderControllers;
     }
 
-    public record CustomBlockModel(String identifier, String variant, float scale, int carrier, int rotationY, boolean slabCarrier, boolean terrain) { }
+    public record CustomBlockModel(String identifier, String variant, float scale, int carrier, int rotationY, boolean slabCarrier, boolean terrain, BlockShape shape) {
+
+        public CustomBlockModel(final String identifier, final String variant, final float scale, final int carrier, final int rotationY, final boolean slabCarrier, final boolean terrain) {
+            this(identifier, variant, scale, carrier, rotationY, slabCarrier, terrain, null);
+        }
+
+    }
+
+    /**
+     * Boxes of a block that isn't a full cube, as the smallest and largest X, Y and Z in blocks.
+     *
+     * @param collision what stops players
+     * @param outline   what players can click on or null if it's the whole block
+     */
+    public record BlockShape(List<List<Double>> collision, List<Double> outline) { }
 
 }

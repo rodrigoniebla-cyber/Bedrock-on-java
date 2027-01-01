@@ -489,6 +489,7 @@
     "features.bedrock.allow_new_line.MixinFont",
     "features.bedrock.block.MixinBambooStalkBlock",
     "features.bedrock.block.MixinBlockBehaviour_Properties",
+    "features.bedrock.block.MixinBlockStateBase",
     "features.bedrock.block.MixinCactusBlock",
     "features.bedrock.block.MixinCrossCollisionBlock",
     "features.bedrock.block.MixinCandleCakeBlock",

@@ -4,6 +4,7 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage.BlockShape;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.ChunkPosition;
@@ -37,6 +38,11 @@ final class CustomBlockDisplays {
 
     private static final AttributeKey<Set<Long>> SLAB_CARRIERS = AttributeKey.valueOf("viafabricplus:bedrock_addon_slab_carriers");
 
+    // Smallest and largest X, Y and Z of the outline and then of every collision box
+    private static final AttributeKey<Map<Long, double[]>> BLOCK_SHAPES = AttributeKey.valueOf("viafabricplus:bedrock_addon_block_shapes");
+
+    private final Map<Long, double[]> blockShapes = new ConcurrentHashMap<>();
+    private final Map<BlockShape, double[]> packedShapes = new HashMap<>();
     private final UserConnection user;
     private final CustomBlockLight light;
     private final Set<Long> slabCarriers = ConcurrentHashMap.newKeySet();
@@ -47,6 +53,7 @@ final class CustomBlockDisplays {
         this.user = user;
         if (user.isClientSide()) {
             user.getChannel().attr(SLAB_CARRIERS).set(this.slabCarriers);
+            user.getChannel().attr(BLOCK_SHAPES).set(this.blockShapes);
         }
     }
 
@@ -119,6 +126,19 @@ final class CustomBlockDisplays {
         } else {
             this.slabCarriers.remove(packed);
         }
+        if (model != null && model.shape() != null && !model.slabCarrier()) {
+            this.blockShapes.put(packed, this.packedShapes.computeIfAbsent(model.shape(), CustomBlockDisplays::pack));
+        } else {
+            this.blockShapes.remove(packed);
+        }
+    }
+
+    private static double[] pack(final BlockShape shape) {
+        final double[] packed = new double[6 + shape.collision().size() * 6];
+        for (int i = 0; i < packed.length; i++) {
+            packed[i] = i < 6 ? shape.outline().get(i) : shape.collision().get(i / 6 - 1).get(i % 6);
+        }
+        return packed;
     }
 
     void refreshLight(final int chunkX, final int chunkZ) {
@@ -177,7 +197,8 @@ final class CustomBlockDisplays {
         spawn.write(Types.DOUBLE, position.z() + 0.5D);
         spawn.write(Types.LOW_PRECISION_VECTOR, Vector3d.ZERO);
         spawn.write(Types.BYTE, (byte) 0);
-        spawn.write(Types.BYTE, (byte) Math.round(model.rotationY() * (256F / 360F)));
+        // Java turns displayed items around when it draws them
+        spawn.write(Types.BYTE, (byte) Math.round((model.rotationY() + 180) * (256F / 360F)));
         spawn.write(Types.BYTE, (byte) 0);
         spawn.write(Types.VAR_INT, 0);
         spawn.send(BedrockProtocol.class);

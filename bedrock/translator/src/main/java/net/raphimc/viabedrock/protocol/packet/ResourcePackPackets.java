@@ -18,6 +18,7 @@
 package net.raphimc.viabedrock.protocol.packet;
 
 import com.viaversion.viaversion.api.Via;
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
@@ -39,6 +40,7 @@ import net.raphimc.viabedrock.protocol.provider.ResourcePackProvider;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackDownloadTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackLoadStateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
+import net.raphimc.viabedrock.protocol.task.PackWaitKeepAlive;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 
 import java.net.MalformedURLException;
@@ -90,6 +92,11 @@ public final class ResourcePackPackets {
                 if (infos.length > 0 && ViaBedrock.getConfig().shouldTranslateResourcePacks() && wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolConstants.JAVA_VERSION)) {
                     final UUID httpToken = UUID.randomUUID();
                     ViaBedrock.getResourcePackServer().addConnection(httpToken, wrapper.user());
+                    final UserConnection user = wrapper.user();
+                    PackWaitKeepAlive.start(user, () -> {
+                        final ResourcePackStorage storage = user.get(ResourcePackStorage.class);
+                        return storage != null ? !storage.isBedrockStackFinishedSent() : user.has(ResourcePackLoadStateTracker.class);
+                    });
 
                     wrapper.write(Types.UUID, UUID.randomUUID()); // id
                     wrapper.write(Types.STRING, ViaBedrock.getResourcePackServer().getUrl() + "?token=" + httpToken); // url
@@ -201,17 +208,28 @@ public final class ResourcePackPackets {
             final ResourcePackDownloadTracker downloadTracker = wrapper.user().get(ResourcePackDownloadTracker.class);
             final ResourcePackDownloadTracker.Download download = downloadTracker.get(key);
             if (download != null) {
-                final ResourcePack resourcePack = downloadTracker.processChunk(download, chunk, data);
+                ResourcePack resourcePack = null;
+                RuntimeException unreadable = null;
+                try {
+                    resourcePack = downloadTracker.processChunk(download, chunk, data);
+                } catch (final RuntimeException e) {
+                    unreadable = e;
+                }
                 downloadTracker.publishProgress(wrapper.user().getChannel());
                 final ResourcePackLoadStateTracker loadStateTracker = wrapper.user().get(ResourcePackLoadStateTracker.class);
                 if (loadStateTracker != null && data.length > 0) {
                     loadStateTracker.recordProgress();
                 }
                 ViaBedrock.getPlatform().getLogger().log(Level.FINE, "Received resource pack chunk {0}", chunk + 1);
-                if (resourcePack != null) {
+                if (unreadable != null) {
                     downloadTracker.remove(key);
-                    if (download.type() == PackType.Resources && loadStateTracker != null) {
-                        loadStateTracker.addRemoteResourcePack(resourcePack);
+                    if (loadStateTracker != null) {
+                        loadStateTracker.skipResourcePack(ResourcePack.Key.fromString(key), unreadable);
+                    }
+                } else if (resourcePack != null) {
+                    downloadTracker.remove(key);
+                    if (loadStateTracker != null) {
+                        loadStateTracker.addRemoteResourcePack(ResourcePack.Key.fromString(key), resourcePack);
                     }
                 }
             } else {

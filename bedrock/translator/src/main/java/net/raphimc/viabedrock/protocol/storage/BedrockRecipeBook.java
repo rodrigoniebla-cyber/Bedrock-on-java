@@ -9,6 +9,8 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import java.util.function.Predicate;
+import net.raphimc.viabedrock.protocol.rewriter.item.ItemTags;
 import com.viaversion.viaversion.api.minecraft.HolderSet;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
@@ -46,7 +48,12 @@ import java.util.Set;
 
 public final class BedrockRecipeBook {
 
+    // Java ids stay far below this. An item of an add-on is this plus its Bedrock id.
+    private static final int CUSTOM = 1 << 24;
+    private static final int CUSTOM_START = CUSTOM / 2;
+
     private final CraftingRecipeStorage storage;
+    private Set<String> stations = CraftingTableContainer.VANILLA_STATIONS;
     private final Set<String> unlocked = new HashSet<>();
     private final Map<Integer, Display> visible = new HashMap<>();
     private Map<Integer, Display> byNetworkId = Map.of();
@@ -78,8 +85,21 @@ public final class BedrockRecipeBook {
     }
 
     boolean unlocked(final Recipe recipe, final boolean discovery) {
-        return !discovery || recipe.unlock() == RecipeUnlockingContext.AlwaysUnlocked.getValue()
+        // Nobody can look up the recipes of an add-on elsewhere, so always show them
+        return !discovery || recipe.name().contains(":") && !recipe.name().startsWith("minecraft:") || recipe.unlock() == RecipeUnlockingContext.AlwaysUnlocked.getValue()
             || (!this.receivedUnlocks && recipe.unlock() == -1) || this.unlocked.contains(recipe.name());
+    }
+
+    /** Java shows all crafting recipes in every table, so only give it the ones that fit the open one. */
+    public void setStations(final Set<String> stations) {
+        if (!this.stations.equals(stations)) {
+            this.stations = stations;
+            this.sync();
+        }
+    }
+
+    private boolean fitsStation(final Recipe recipe) {
+        return category(recipe.station(), "") >= 4 || this.stations.contains(recipe.station());
     }
 
     void resetChoices() {
@@ -102,7 +122,7 @@ public final class BedrockRecipeBook {
         final Map<Layout, Display> layouts = new HashMap<>();
         this.alternatives.clear();
         for (Recipe recipe : this.storage.recipes()) {
-            if (!this.unlocked(recipe, discovery)) {
+            if (!this.unlocked(recipe, discovery) || !this.fitsStation(recipe)) {
                 continue;
             }
             Display display = this.byNetworkId.get(recipe.networkId());
@@ -168,7 +188,7 @@ public final class BedrockRecipeBook {
             width = 1;
             start = 0;
             inputs = menu;
-        } else if (recipe.station().equals("crafting_table") && (menu instanceof InventoryContainer || menu instanceof CraftingTableContainer)) {
+        } else if (menu.craftingStations().contains(recipe.station()) && (menu instanceof InventoryContainer || menu instanceof CraftingTableContainer)) {
             width = menu instanceof InventoryContainer ? 2 : 3;
             start = width == 2 ? 28 : 32;
             inputs = tracker.getHudContainer();
@@ -178,12 +198,15 @@ public final class BedrockRecipeBook {
         if (recipe.width() > width || recipe.height() > width || recipe.ingredients().size() > width * width) {
             return;
         }
+        // Java can only ask for one of each item
+        final boolean single = recipe.ingredients().stream().allMatch(ingredient -> ingredient.count() <= 1);
         final BedrockItem[] grid = Arrays.copyOfRange(inputs.getItems(), start, start + width * width);
         final boolean empty = Arrays.stream(grid).allMatch(BedrockItem::isEmpty);
         final RecipePlacement planner = new RecipePlacement(this.storage, this.storage.user().get(ItemRewriter.class)::maxStackSize);
-        List<RecipePlacement.Move> moves = planner.plan(recipe, tracker.getInventoryContainer().getItems(), grid, width, max);
+        List<RecipePlacement.Move> moves = single
+            ? planner.plan(recipe, tracker.getInventoryContainer().getItems(), grid, width, max) : List.of();
         for (Recipe alternative : this.alternatives.getOrDefault(id, List.of())) {
-            if (!moves.isEmpty()) {
+            if (!moves.isEmpty() || !single) {
                 break;
             }
             // A failed plan may have rearranged its copies of the grid and inventory.
@@ -214,9 +237,6 @@ public final class BedrockRecipeBook {
                 ingredients.add(new int[0]);
                 continue;
             }
-            if (ingredient.count() != 1) {
-                return null;
-            }
             final int[] ids = this.choices.computeIfAbsent(ingredient, key -> choices(items, key));
             if (ids.length == 0 || ids.length > 128) {
                 return null;
@@ -230,9 +250,9 @@ public final class BedrockRecipeBook {
         if (result.isEmpty()) {
             return null;
         }
-        final int station = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:" + recipe.station());
+        final int station = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:" + (category < 4 ? "crafting_table" : recipe.station()));
         final int group = this.group(station, category, result);
-        return new Display(this.nextId++, recipe, ingredients, result, station, category, new Layout(group, recipe, ingredients));
+        return new Display(this.nextId++, recipe, items, ingredients, result, station, category, new Layout(group, recipe, ingredients));
     }
 
     // Java 26.4 recipe_book_category registry order. Bedrock supplies a station, not a Java tab.
@@ -243,7 +263,11 @@ public final class BedrockRecipeBook {
         final boolean block = BedrockProtocol.MAPPINGS.getBedrockToJavaBlockItems().containsKey(result);
         final Set<String> tags = BedrockProtocol.MAPPINGS.getBedrockItemTags().getOrDefault(result, Set.of());
         return switch (station) {
-            case "crafting_table" -> {
+            case "furnace" -> tags.contains("minecraft:is_food") ? 4 : block ? 5 : 6;
+            case "blast_furnace" -> block ? 7 : 8;
+            case "smoker" -> 9;
+            case "campfire", "soul_campfire", "stonecutter", "cartography_table", "smithing_table", "brewing_stand" -> -1;
+            default -> { // also the tables of add-ons
                 if (tags.contains("minecraft:is_tool") || tags.contains("minecraft:is_armor") || tags.contains("minecraft:is_sword")) {
                     yield 2;
                 }
@@ -254,18 +278,15 @@ public final class BedrockRecipeBook {
                 }
                 yield block ? 0 : 3;
             }
-            case "furnace" -> tags.contains("minecraft:is_food") ? 4 : block ? 5 : 6;
-            case "blast_furnace" -> block ? 7 : 8;
-            case "smoker" -> 9;
-            default -> -1;
         };
     }
 
     static int[] choices(final ItemRewriter items, final Ingredient ingredient) {
         if (ingredient.type() == IngredientType.TAG) {
-            return BedrockProtocol.MAPPINGS.getBedrockItemTags().entrySet().stream()
-                .filter(entry -> entry.getValue().contains(ingredient.value()))
-                .mapToInt(entry -> javaId(items, entry.getKey(), 0)).filter(id -> id > 0).distinct().sorted().toArray();
+            return tagged(items, tags -> tags.contains(ingredient.value()));
+        }
+        if (ingredient.type() == IngredientType.MOLANG) {
+            return tagged(items, tags -> ItemTags.matches(ingredient.value(), tags));
         }
         if (ingredient.type() == IngredientType.ITEM) {
             final int id = javaId(items, ingredient.value(), ingredient.aux());
@@ -276,8 +297,29 @@ public final class BedrockRecipeBook {
         return new int[0];
     }
 
+    private static int[] tagged(final ItemRewriter items, final Predicate<Set<String>> filter) {
+        return items.getItems().keySet().stream().filter(name -> filter.test(ItemTags.of(name, items.components(name))))
+            .mapToInt(name -> javaId(items, name, 0)).filter(id -> id > 0).distinct().sorted().toArray();
+    }
+
+    /** @return the Java ids, with the stand-in for items of add-ons */
+    static int[] javaChoices(final ItemRewriter items, final Ingredient ingredient) {
+        return javaIds(items, choices(items, ingredient));
+    }
+
+    private static int[] javaIds(final ItemRewriter items, final int[] choices) {
+        return Arrays.stream(choices).map(id -> id >= CUSTOM_START ? customItem(items, id).identifier() : id).distinct().toArray();
+    }
+
+    private static Item customItem(final ItemRewriter items, final int choice) {
+        return items.javaItem(new BedrockItem(choice - CUSTOM, (short) 0, (byte) 1));
+    }
+
     private static int javaId(final ItemRewriter items, final String name, final int aux) {
         final Integer id = items.getItems().get(name);
+        if (id != null && items.isCustom(name)) {
+            return CUSTOM + id;
+        }
         return id == null ? 0 : items.javaItem(new BedrockItem(id, (short) aux, (byte) 1)).identifier();
     }
 
@@ -317,7 +359,7 @@ public final class BedrockRecipeBook {
         }
     }
 
-    private record Display(int id, Recipe recipe, List<int[]> choices, Item result, int station, int category, Layout layout) {
+    private record Display(int id, Recipe recipe, ItemRewriter items, List<int[]> choices, Item result, int station, int category, Layout layout) {
 
         void writeEntry(final PacketWrapper packet) {
             packet.write(Types.VAR_INT, this.id);
@@ -328,7 +370,7 @@ public final class BedrockRecipeBook {
             packet.write(Types.VAR_INT, (int) this.choices.stream().filter(ids -> ids.length != 0).count());
             for (int[] ids : this.choices) {
                 if (ids.length != 0) {
-                    packet.write(Types.HOLDER_SET, HolderSet.of(ids));
+                    packet.write(Types.HOLDER_SET, HolderSet.of(javaIds(this.items, ids)));
                 }
             }
             packet.write(Types.BYTE, (byte) 0); // no toast on initial sync
@@ -353,7 +395,12 @@ public final class BedrockRecipeBook {
                         packet.write(Types.VAR_INT, ids.length);
                     }
                     for (int id : ids) {
-                        writeItem(packet, id);
+                        if (id >= CUSTOM_START) {
+                            packet.write(Types.VAR_INT, 5); // item stack template
+                            packet.write(VersionedTypes.V26_4.itemTemplate(), customItem(this.items, id));
+                        } else {
+                            writeItem(packet, id);
+                        }
                     }
                 }
             }

@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import net.raphimc.viabedrock.api.model.container.CraftingTableContainer;
 import com.google.common.collect.EvictingQueue;
 import com.viaversion.viaversion.api.connection.StoredObject;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -202,6 +203,9 @@ public class InventoryTracker extends StoredObject {
         // A pending close already sent its Bedrock packet.
         if (serverInitiated && this.currentContainer != null) {
             PacketFactory.sendBedrockContainerClose(this.user(), this.currentContainer.containerId(), ContainerType.NONE);
+        }
+        if (this.currentContainer instanceof CraftingTableContainer || this.pendingCloseContainer instanceof CraftingTableContainer) {
+            this.user().get(CraftingRecipeStorage.class).book().setStations(CraftingTableContainer.VANILLA_STATIONS);
         }
         this.currentContainer = null;
         this.pendingCloseContainer = null;
