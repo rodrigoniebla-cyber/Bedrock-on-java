@@ -37,7 +37,7 @@ public class BreakingTickTask implements Runnable {
                     try {
                         breakingTracker.tick();
                     } catch (final Throwable e) {
-                        BedrockProtocol.kickForIllegalState(info, "Error ticking cracking animation. See console for details.", e);
+                        BedrockProtocol.tickFailed(info, "Error ticking cracking animation. See console for details.", e);
                     }
                 });
             }

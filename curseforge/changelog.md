@@ -1,3 +1,9 @@
+## 1.6.3
+
+- One message the mod can't read no longer kicks you out of a Bedrock world. It is skipped and written to the log instead
+- Crossbows show when they are loaded, and right-click shoots them instead of loading again
+- Fishing rods have their line and bobber, the bobber goes under when a fish bites, and it sticks to what you hook
+
 ## 1.6.2
 
 Every item in the game was checked one by one against the official Bedrock server.

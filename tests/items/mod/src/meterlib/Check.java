@@ -24,11 +24,27 @@ public class Check {
  static String extra(Entity e) { if (e instanceof net.minecraft.world.entity.animal.sheep.Sheep h) return ":" + h.getColor() + (h.isSheared() ? "/sheared" : ""); if (e instanceof net.minecraft.world.entity.LivingEntity l && !(e instanceof net.minecraft.world.entity.animal.fish.TropicalFish)) { String b = BuiltInRegistries.ITEM.getKey(l.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.BODY).getItem()).getPath(), d = BuiltInRegistries.ITEM.getKey(l.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.SADDLE).getItem()).getPath(); return (b.equals("air") ? "" : ":" + b) + (d.equals("air") ? "" : ":" + d); } if (e instanceof net.minecraft.world.entity.decoration.Cushion c) return ":" + c.getColor(); if (e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile t) return ":" + BuiltInRegistries.ITEM.getKey(t.getItem().getItem()).getPath(); return e instanceof net.minecraft.world.entity.animal.fish.TropicalFish f ? ":" + f.getPattern() + "/" + f.getBaseColor() + "/" + f.getPatternColor() : ""; }
  static void look(LocalPlayer p, Vec3 at) { Vec3 d = at.subtract(p.getEyePosition()); p.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z))); p.setXRot((float) Math.toDegrees(-Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)))); }
  static List<Item> all; static { all = new ArrayList<>(); for (Item i : BuiltInRegistries.ITEM) all.add(i); }
+ static void bad(String kind) throws Exception {
+  var con = mc().getConnection(); var f = net.minecraft.network.Connection.class.getDeclaredField("channel"); f.setAccessible(true); var ch = (io.netty.channel.Channel) f.get(con.getConnection()); var pl = ch.pipeline();
+  System.out.println("C|bad|" + kind + "|" + pl.names());
+  if (kind.equals("apply")) { con.onPacketError(new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(20, 20, 5), new IllegalStateException("made up")); return; }
+  ch.eventLoop().execute(() -> { var b = io.netty.buffer.Unpooled.buffer(); var names = pl.names(); int via = names.indexOf("via-decoder");
+   switch (kind) {
+    case "translate" -> { b.writeByte(13); b.writeByte(1); pl.context(names.get(via - 1)).fireChannelRead(b); }
+    case "read" -> { b.writeByte(1); b.writeByte(5); pl.context("via-decoder").fireChannelRead(b); }
+    case "send" -> { b.writeByte(8); b.writeByte(-1); pl.context("encoder").writeAndFlush(b, ch.voidPromise()); } } });
+ }
+ static int bites; static Object bitingKey; static boolean was;
  public static void tick() throws Exception {
+  if (mc().player != null && mc().player.fishing != null) { double dy = mc().player.fishing.getDeltaMovement().y; if (dy < -.2 && mc().player.fishing.isInWater()) { if (!was) { bites++; System.out.println("C|bite|" + dy); } was = true; } else was = false; }
   LocalPlayer p = mc().player; if (p == null || mc().level == null) return;
   if (job == null) { if (queue.isEmpty()) return; job = queue.poll().split("\\|"); t = 0; }
   switch (job[1]) {
    case "java" -> { for (Item i : all) { ItemStack s = new ItemStack(i); System.out.println("C|java|" + item(s) + "|" + (i instanceof BlockItem b ? BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath() : "")); } job = null; }
+   case "st" -> { var q = p.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES); String hk = ""; for (Entity e : mc().level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.projectile.FishingHook f) hk += " bobber(owner=" + (f.getPlayerOwner() == null ? "none" : f.getPlayerOwner().getName().getString()) + ",biting=" + bites + ",y=" + String.format("%.2f", f.getY()) + ",hooked=" + (f.getHookedIn() == null ? "-" : f.getHookedIn().getType().toShortString()) + ")";
+     System.out.println("C|st|" + job[2] + "|" + item(p.getMainHandItem()) + "|loaded=" + (q != null && !q.isEmpty()) + "|using=" + p.isUsingItem() + "|fishing=" + (p.fishing != null) + hk); job = null; }
+   case "key" -> { if (use == null) { use = Minecraft.class.getDeclaredMethod("startUseItem"); use.setAccessible(true); } if (job[2].equals("tap")) { use.invoke(mc()); job = null; return; } boolean dn = job[2].equals("1"); mc().options.keyUse.setDown(dn); if (dn) use.invoke(mc()); job = null; }
+   case "bad" -> { bad(job[2]); job = null; }
    case "read" -> { for (int i = 0; i < 36; i++) System.out.println("C|read|" + job[2] + "|" + i + "|" + item(p.getInventory().getItem(i))); job = null; }
    case "use" -> { // IT|use|n|id|x|y|z|aim|hold
     int hold = Integer.parseInt(job[8]); BlockPos b = new BlockPos(Integer.parseInt(job[4]), Integer.parseInt(job[5]), Integer.parseInt(job[6])); boolean air = job[7].equals("air");

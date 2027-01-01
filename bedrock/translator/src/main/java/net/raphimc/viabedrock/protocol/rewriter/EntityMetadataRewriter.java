@@ -742,6 +742,11 @@ public final class EntityMetadataRewriter {
             }
             case TARGET -> {
                 final long targetId = readNumber(entityData).longValue();
+                if (entity.javaType().is(EntityTypes26_4.FISHING_BOBBER)) {
+                    final Entity hooked = targetId == 0 || targetId == -1 ? null : entityTracker.getEntityByUid(targetId);
+                    javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.HOOKED_ENTITY), VersionedTypes.V26_4.entityDataTypes().varIntType, hooked != null ? hooked.javaId() + 1 : 0));
+                    break;
+                }
                 if (entity.javaType().is(EntityTypes26_4.GUARDIAN)) {
                     if (targetId == 0) {
                         break; // No target

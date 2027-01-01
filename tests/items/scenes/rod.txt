@@ -1,0 +1,18 @@
+say_() { srv "tellraw $1 {\"rawtext\":[{\"text\":\"IT|$2|$3\"}]}"; }
+q() { L=$(wc -l < $W_/bds.log); srv "testfor @a[name=$1,hasitem={item=$2,quantity=$3}]"; sleep .4; tail -n +$((L+1)) $W_/bds.log | grep -q "Found $1" && echo yes || echo no; }
+n() { for c in $(seq 0 8); do [ "$(q $1 $2 $c)" = yes ] && { echo $c; return; }; done; echo "?"; }
+W_=$S/items
+srv "gamerule domobspawning false"; srv "clear @a"; srv "effect @a resistance 9999 4 true"
+srv "tp T1 20.5 101 0.5 0 0"; srv "tp T2 60.5 101 0.5 0 15"; sleep 3
+srv "fill 15 100 -2 25 100 12 grass_block"; srv "fill 15 101 -2 25 106 12 air"; srv "fill 55 101 -2 65 106 14 air"; srv "fill 56 97 3 64 100 13 water"; srv "fill 55 100 -2 65 100 2 grass_block"
+srv "fill 17 101 10 24 105 10 stone"; srv "give T1 crossbow"; srv "give T1 arrow 8"; srv "give T2 fishing_rod"; sleep 2
+say_ T1 st before; say_ T1 key 1; say_ T2 key 1; sleep .3; say_ T2 key 0; sleep 1.9; say_ T1 st holding; say_ T1 key 0; say_ T2 st cast; sleep 1; say_ T1 st loaded; echo "arrows after loading: $(n T1 arrow)"; import -window root /dev/null 2>/dev/null
+DISPLAY=:80 import -window root $W_/x1.png; DISPLAY=:81 import -window root $W_/f1.png
+say_ T1 key 1; sleep .3; say_ T1 key 0; sleep 1; say_ T1 st shot; srv "testfor @e[type=arrow]"; sleep .5; echo "arrows in the world: $(tail -3 $W_/bds.log | grep -ci 'found arrow')"; DISPLAY=:80 import -window root $W_/x2.png
+say_ T2 key 1; sleep .3; say_ T2 key 0; sleep 1; say_ T2 st reeled; srv "testfor @e[type=fishing_hook]"; sleep .5; tail -1 $W_/bds.log
+# loading a second time and shooting, and letting go too early
+say_ T1 key 1; sleep .5; say_ T1 key 0; sleep .6; say_ T1 st early; say_ T1 key 1; sleep 1.8; say_ T1 key 0; sleep .7; say_ T1 st loaded2; say_ T1 key 1; sleep .2; say_ T1 key 0; sleep .8; say_ T1 st shot2; echo "arrows left: $(n T1 arrow)"
+# hooking a cow
+srv "summon cow 60.5 101 2.2"; srv "fill 56 100 3 64 100 13 grass_block"; srv "tp T2 60.5 101 -1.5 0 5"; sleep 1.5; say_ T2 key 1; sleep .2; say_ T2 key 0; sleep 1.5; say_ T2 st cow; DISPLAY=:81 import -window root $W_/f2.png; say_ T2 key 1; sleep .2; say_ T2 key 0; sleep 1; say_ T2 st cowreeled
+srv "kill @e[type=cow]"; srv "fill 56 100 3 64 100 13 water"; srv "tp T2 60.5 101 0.5 0 15"; sleep 1.5; say_ T2 key 1; sleep .2; say_ T2 key 0
+for i in $(seq 8); do sleep 4; say_ T2 st wait$i; done; say_ T2 key 1; sleep .2; say_ T2 key 0; sleep 1; say_ T2 st end

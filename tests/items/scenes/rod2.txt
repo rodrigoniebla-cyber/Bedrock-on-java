@@ -1,0 +1,7 @@
+W_=$S/items; say_() { srv "tellraw $1 {\"rawtext\":[{\"text\":\"IT|$2|$3\"}]}"; }; hk() { L=$(wc -l < $W_/bds.log); srv "testfor @e[type=fishing_hook]"; sleep .4; echo "$1 server: $(tail -n +$((L+1)) $W_/bds.log | grep -oE 'Found.*|No targets.*' | tail -1)"; }
+srv "clear @a"; srv "tp T1 20.5 101 0.5 0 15"; srv "tp T2 60.5 101 0.5 0 15"; sleep 3
+for x in 20 60; do srv "fill $((x-5)) 101 -2 $((x+5)) 106 14 air"; srv "fill $((x-5)) 96 2 $((x+5)) 100 14 stone"; srv "fill $((x-4)) 97 3 $((x+4)) 100 13 water"; srv "fill $((x-5)) 100 -2 $((x+5)) 100 2 grass_block"; done
+srv "give T2 fishing_rod"; srv "give T1 fishing_rod"; srv "enchant T1 lure 3"; sleep 2
+say_ T2 key tap; sleep 2; say_ T2 st cast; hk cast; DISPLAY=:81 import -window root $W_/f1.png; say_ T2 key tap; sleep 1; say_ T2 st reeled; hk reeled
+srv "fill 56 100 3 64 100 13 grass_block"; srv "summon cow 60.5 101 4"; srv "effect @e[type=cow] slowness 99 9 true"; srv "tp T2 60.5 101 -1 facing @e[type=cow,c=1]"; sleep 1.5; say_ T2 key tap; sleep 2; say_ T2 st cow; DISPLAY=:81 import -window root $W_/f2.png; say_ T2 key tap; sleep 1; say_ T2 st cowreeled; hk cowreeled
+say_ T1 key tap; c() { grep -ac "C|bite" $W_/c1.log; }; sleep 2; B0=$(c); for i in $(seq 120); do sleep .25; [ $(c) -gt $B0 ] && { say_ T1 key tap; echo "bite after $i"; break; }; done; sleep 2; say_ T1 st caught; say_ T1 read x; hk caught; sleep 1

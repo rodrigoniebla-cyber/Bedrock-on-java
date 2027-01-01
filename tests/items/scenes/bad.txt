@@ -1,0 +1,2 @@
+i=0; for k in $KINDS; do i=$((i+1)); [ "$ALL" ] && who=@a || who=T$i; for r in 1 2 3; do srv "tellraw $who {\"rawtext\":[{\"text\":\"IT|bad|$k\"}]}"; sleep .7; [ "$ALL" ] || break; done; done
+sleep 8; srv "give @a apple 5"; srv list; sleep 3; for n in $(seq $K); do DISPLAY=:$((79+n)) import -window root $W/../items/b$n.png; done

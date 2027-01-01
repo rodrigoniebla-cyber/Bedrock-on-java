@@ -50,7 +50,7 @@ public final class BlockPlacementPredictionTickTask implements Runnable {
                         PacketFactory.flushJavaBlockChangedAck(info);
                     }
                 } catch (final Throwable e) {
-                    BedrockProtocol.kickForIllegalState(info, "Error ticking block placement predictions. See console for details.", e);
+                    BedrockProtocol.tickFailed(info, "Error ticking block placement predictions. See console for details.", e);
                 }
             });
         }

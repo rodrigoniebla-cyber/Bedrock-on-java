@@ -37,7 +37,7 @@ public class EntityTrackerTickTask implements Runnable {
                     try {
                         entityTracker.tick();
                     } catch (final Throwable e) {
-                        BedrockProtocol.kickForIllegalState(info, "Error ticking entity tracker. See console for details.", e);
+                        BedrockProtocol.tickFailed(info, "Error ticking entity tracker. See console for details.", e);
                     }
                 });
             }

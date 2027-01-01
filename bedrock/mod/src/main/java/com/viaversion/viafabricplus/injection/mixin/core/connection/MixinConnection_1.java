@@ -36,6 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.netty.NoReadFlowControlHandler;
 import com.viaversion.viafabricplus.protocoltranslator.netty.ViaFabricPlusDecoder;
+import com.viaversion.viafabricplus.protocoltranslator.netty.ViaFabricPlusEncoder;
 import com.viaversion.viafabricplus.protocoltranslator.protocol.ViaFabricPlusProtocol;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
@@ -97,7 +98,7 @@ public abstract class MixinConnection_1 {
 
         // ViaVersion
         pipeline.addBefore(HandlerNames.INBOUND_CONFIG, ViaDecodeHandler.NAME, new ViaFabricPlusDecoder(user));
-        pipeline.addBefore(HandlerNames.ENCODER, ViaEncodeHandler.NAME, new ViaEncodeHandler(user));
+        pipeline.addBefore(HandlerNames.ENCODER, ViaEncodeHandler.NAME, new ViaFabricPlusEncoder(user));
 
         if (serverVersion.olderThanOrEqualTo(LegacyProtocolVersion.r1_6_4)) {
             // ViaLegacy

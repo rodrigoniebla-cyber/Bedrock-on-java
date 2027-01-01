@@ -37,7 +37,7 @@ public class InventoryTrackerTickTask implements Runnable {
                     try {
                         inventoryTracker.tick();
                     } catch (final Throwable e) {
-                        BedrockProtocol.kickForIllegalState(info, "Error ticking inventory tracker. See console for details.", e);
+                        BedrockProtocol.tickFailed(info, "Error ticking inventory tracker. See console for details.", e);
                     }
                 });
             }

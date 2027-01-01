@@ -31,6 +31,7 @@ import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.item.data.EnumTypes;
 import com.viaversion.viaversion.api.minecraft.item.data.SwingAnimation;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
@@ -153,7 +154,8 @@ public final class EntityPackets {
             wrapper.write(Types.BYTE, MathUtil.float2Byte(rotation.x())); // pitch
             wrapper.write(Types.BYTE, MathUtil.float2Byte(entity.javaYaw(rotation.y()))); // yaw
             wrapper.write(Types.BYTE, MathUtil.float2Byte(rotation.z())); // head yaw
-            wrapper.write(Types.VAR_INT, javaSpawnData(wrapper.user().get(BlockStateRewriter.class), type, entityData)); // data
+            wrapper.write(Types.VAR_INT, javaEntityType == EntityTypes26_4.FISHING_BOBBER ? bobberOwner(entityTracker, entityData)
+                : javaSpawnData(wrapper.user().get(BlockStateRewriter.class), type, entityData)); // data
             wrapper.send(BedrockProtocol.class);
             wrapper.cancel();
 
@@ -476,6 +478,14 @@ public final class EntityPackets {
                     }
                     if (entity != entityTracker.getClientPlayer()) {
                         entity.playSound("death");
+                    }
+                }
+                case FISHHOOK_HOOKTIME -> {
+                    wrapper.cancel();
+                    if (entity.javaType() == EntityTypes26_4.FISHING_BOBBER) {
+                        // Java pulls the bobber under when this is set. Bedrock doesn't say when the bite is over.
+                        sendBobberBite(wrapper.user(), entity, true);
+                        sendBobberBite(wrapper.user(), entity, false);
                     }
                 }
                 default -> {
@@ -809,6 +819,25 @@ public final class EntityPackets {
             }
         }
         return -1;
+    }
+
+    /** Java removes a bobber that nobody holds, and only reels in the one that belongs to the player. */
+    private static int bobberOwner(final EntityTracker entityTracker, final EntityData[] entityData) {
+        for (final EntityData field : entityData) {
+            if (field.id() == ActorDataIds.OWNER.getValue() && field.value() instanceof Number ownerId) {
+                final Entity owner = entityTracker.getEntityByUid(ownerId.longValue());
+                return owner != null ? owner.javaId() : 0;
+            }
+        }
+        return 0;
+    }
+
+    private static void sendBobberBite(final UserConnection user, final Entity bobber, final boolean biting) {
+        final PacketWrapper setEntityData = PacketWrapper.create(ClientboundPackets26_4.SET_ENTITY_DATA, user);
+        setEntityData.write(Types.VAR_INT, bobber.javaId()); // entity id
+        setEntityData.write(VersionedTypes.V26_4.entityDataList, new ArrayList<>(List.of(new EntityData(
+            bobber.getJavaEntityDataIndex(EntityDataFields.BITING), VersionedTypes.V26_4.entityDataTypes().booleanType, biting)))); // entity data
+        setEntityData.send(BedrockProtocol.class);
     }
 
     private static int javaSpawnData(final BlockStateRewriter blockStateRewriter, final String type, final EntityData[] entityData) {

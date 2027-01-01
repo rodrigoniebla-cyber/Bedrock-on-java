@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.ArrayList;
 import com.viaversion.nbt.tag.*;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.api.minecraft.data.StructuredData;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
@@ -48,6 +49,7 @@ import java.util.logging.Level;
 public final class ItemDataRewriter {
 
     private static final int GOAT_HORN = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:goat_horn");
+    private static final int CROSSBOW = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:crossbow");
     private static final int WHITE_BANNER = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:white_banner");
     // In the order of Bedrock's item data
     private static final String[] HORNS = {"ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream"};
@@ -69,6 +71,15 @@ public final class ItemDataRewriter {
 
             if (bedrockTag.get("Damage") instanceof NumberTag durability) {
                 javaItem.dataContainer().set(StructuredDataKey.DAMAGE, durability.asInt());
+            }
+
+            if (javaItem.identifier() == CROSSBOW && bedrockTag.get("chargedItem") instanceof CompoundTag charged) {
+                // Java only shoots a crossbow that it knows is loaded
+                final ItemRewriter itemRewriter = user.get(ItemRewriter.class);
+                final BedrockItem projectile = itemRewriter.bedrockItemFromTag(charged);
+                if (!projectile.isEmpty()) {
+                    javaItem.dataContainer().set(VersionedTypes.V26_4.structuredDataKeys().chargedProjectiles, new Item[]{itemRewriter.javaItem(projectile)});
+                }
             }
 
             if (bedrockTag.get("map_uuid") instanceof NumberTag uuidTag) {

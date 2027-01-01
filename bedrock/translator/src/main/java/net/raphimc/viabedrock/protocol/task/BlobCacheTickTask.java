@@ -37,7 +37,7 @@ public class BlobCacheTickTask implements Runnable {
                     try {
                         blobCache.tick();
                     } catch (final Throwable e) {
-                        BedrockProtocol.kickForIllegalState(info, "Error ticking blob cache. See console for details.", e);
+                        BedrockProtocol.tickFailed(info, "Error ticking blob cache. See console for details.", e);
                     }
                 });
             }

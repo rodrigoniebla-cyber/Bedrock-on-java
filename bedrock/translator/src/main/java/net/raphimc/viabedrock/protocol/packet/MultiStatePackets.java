@@ -76,6 +76,13 @@ public final class MultiStatePackets {
         final String context = wrapper.read(BedrockTypes.STRING); // context
 
         final MinecraftPacketIds packet = MinecraftPacketIds.getByValue(packetIdCause);
+        if (severity == PacketViolationSeverity.Warning || severity == PacketViolationSeverity.FinalWarning) {
+            // The server closes the connection by itself if it wants to.
+            ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Packet violation warning: " + type + " (" + severity + ") for "
+                + (packet != null ? packet : packetIdCause) + ": " + context);
+            wrapper.cancel();
+            return;
+        }
 
         final String reason = "§4Packet violation warning: §c"
             + type.name()

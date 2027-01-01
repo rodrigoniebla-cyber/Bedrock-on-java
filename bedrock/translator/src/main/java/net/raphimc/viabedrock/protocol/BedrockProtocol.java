@@ -195,6 +195,7 @@ public class BedrockProtocol extends StatelessTransitionProtocol<ClientboundBedr
 
         user.put(new InventoryTransactionRewriter(user));
         user.put(new MapTracker(user));
+        user.put(new TickErrorTracker());
         user.put(new EntityPropertyTracker(user));
     }
 
@@ -250,6 +251,18 @@ public class BedrockProtocol extends StatelessTransitionProtocol<ClientboundBedr
          * } else {
          *     System.out.println("POST: direction = " + direction + ", state = " + state + ", packet=" + ServerboundBedrockPackets.getPacket(wrapper.getId()) + ", wrapper = " + wrapper);
          * }*/
+    }
+
+    /**
+     * A failed tick usually concerns one entity or block and the next one works again. Only give up if it keeps failing.
+     */
+    public static void tickFailed(final UserConnection user, final String reason, final Throwable e) {
+        final TickErrorTracker errors = user.get(TickErrorTracker.class);
+        if (errors == null || user.getProtocolInfo().getServerState() != State.PLAY || errors.failed(System.nanoTime())) {
+            kickForIllegalState(user, reason, e);
+        } else if (errors.shouldLog()) {
+            ViaBedrock.getPlatform().getLogger().log(Level.SEVERE, reason, e);
+        }
     }
 
     public static void kickForIllegalState(final UserConnection user, final String reason) {

@@ -43,7 +43,7 @@ public class ChunkTrackerTickTask implements Runnable {
                     try {
                         chunkTracker.tick();
                     } catch (final Throwable e) {
-                        BedrockProtocol.kickForIllegalState(info, "Error ticking chunk tracker. See console for details.", e);
+                        BedrockProtocol.tickFailed(info, "Error ticking chunk tracker. See console for details.", e);
                     }
                 }).addListener(ignored -> this.scheduled.remove(chunkTracker));
             }

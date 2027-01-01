@@ -45,6 +45,9 @@ public final class ViaFabricPlusDecoder extends ViaDecodeHandler {
             if (e instanceof CancelCodecException) {
                 return;
             }
+            if (BedrockPacketErrors.skip(ctx.channel(), "translating it", e)) {
+                return;
+            }
 
             final PacketTranslationError mode = ViaFabricPlusImpl.impl().options().ignorePacketTranslationErrors().value();
             if (mode != PacketTranslationError.KICK) {
