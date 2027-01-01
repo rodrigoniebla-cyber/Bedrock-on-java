@@ -122,6 +122,10 @@ public class BedrockMappingData extends MappingDataBase {
     private Set<String> bedrockMetaItems;
     private Map<String, Set<String>> bedrockItemTags;
     private Map<String, String> bedrockCustomItemTags;
+    private Map<String, Integer> bedrockMaxStackSizes;
+    private Map<String, Integer> bedrockMaxDurabilities;
+    private Set<String> itemsWithDifferentStackSize;
+    private Set<String> itemsWithDifferentDurability;
     private Map<String, Map<BlockState, JavaItemMapping>> bedrockToJavaBlockItems;
     private Map<String, Map<Integer, JavaItemMapping>> bedrockToJavaMetaItems;
     private Map<String, Integer> javaMenus;
@@ -442,6 +446,16 @@ public class BedrockMappingData extends MappingDataBase {
                     }
                 }
             }
+
+            // Read from the Bedrock server for every item. Items missing here stack to 64 and don't wear out.
+            final JsonObject itemLimitsJson = this.readJson("custom/item_limits.json");
+            this.bedrockMaxStackSizes = readItemNumbers(itemLimitsJson.getAsJsonObject("max_stack_size"), bedrockItems);
+            this.bedrockMaxDurabilities = readItemNumbers(itemLimitsJson.getAsJsonObject("max_durability"), bedrockItems);
+            final JsonObject differences = itemLimitsJson.getAsJsonObject("differs_from_java");
+            this.itemsWithDifferentStackSize = new HashSet<>();
+            differences.getAsJsonArray("stack").forEach(item -> this.itemsWithDifferentStackSize.add(item.getAsString()));
+            this.itemsWithDifferentDurability = new HashSet<>();
+            differences.getAsJsonArray("durability").forEach(item -> this.itemsWithDifferentDurability.add(item.getAsString()));
 
             final JsonObject bedrockCustomItemTagsJson = this.readJson("custom/item_tags.json");
             this.bedrockCustomItemTags = new HashMap<>();
@@ -1334,6 +1348,31 @@ public class BedrockMappingData extends MappingDataBase {
 
     public Map<String, Set<String>> getBedrockItemTags() {
         return this.bedrockItemTags;
+    }
+
+    private static Map<String, Integer> readItemNumbers(final JsonObject json, final Set<String> knownItems) {
+        final Map<String, Integer> numbers = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            if (!knownItems.contains(entry.getKey())) {
+                throw new RuntimeException("Unknown bedrock item: " + entry.getKey());
+            }
+            numbers.put(entry.getKey(), entry.getValue().getAsInt());
+        }
+        return numbers;
+    }
+
+    public int maxStackSize(final String bedrockIdentifier) {
+        return this.bedrockMaxStackSizes.getOrDefault(bedrockIdentifier, 64);
+    }
+
+    /** @return the durability the item has on Bedrock if Java's own differs, else null */
+    public Integer differentDurability(final String bedrockIdentifier) {
+        return this.itemsWithDifferentDurability.contains(bedrockIdentifier) ? this.bedrockMaxDurabilities.get(bedrockIdentifier) : null;
+    }
+
+    /** @return the stack size the item has on Bedrock if Java's own differs, else null */
+    public Integer differentStackSize(final String bedrockIdentifier) {
+        return this.itemsWithDifferentStackSize.contains(bedrockIdentifier) ? this.maxStackSize(bedrockIdentifier) : null;
     }
 
     public Map<String, String> getBedrockCustomItemTags() {

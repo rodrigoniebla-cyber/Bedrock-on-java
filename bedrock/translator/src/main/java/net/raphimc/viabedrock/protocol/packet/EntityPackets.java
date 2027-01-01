@@ -748,10 +748,31 @@ public final class EntityPackets {
         });
     }
 
+    // Bedrock has one boat and one chest boat, and keeps the wood in the variant. Java has an entity for each.
+    private static final EntityTypes26_4[] BOATS = {
+        EntityTypes26_4.OAK_BOAT, EntityTypes26_4.SPRUCE_BOAT, EntityTypes26_4.BIRCH_BOAT, EntityTypes26_4.JUNGLE_BOAT,
+        EntityTypes26_4.ACACIA_BOAT, EntityTypes26_4.DARK_OAK_BOAT, EntityTypes26_4.MANGROVE_BOAT, EntityTypes26_4.BAMBOO_RAFT,
+        EntityTypes26_4.CHERRY_BOAT, EntityTypes26_4.PALE_OAK_BOAT, EntityTypes26_4.POPLAR_BOAT
+    };
+    private static final EntityTypes26_4[] CHEST_BOATS = {
+        EntityTypes26_4.OAK_CHEST_BOAT, EntityTypes26_4.SPRUCE_CHEST_BOAT, EntityTypes26_4.BIRCH_CHEST_BOAT, EntityTypes26_4.JUNGLE_CHEST_BOAT,
+        EntityTypes26_4.ACACIA_CHEST_BOAT, EntityTypes26_4.DARK_OAK_CHEST_BOAT, EntityTypes26_4.MANGROVE_CHEST_BOAT, EntityTypes26_4.BAMBOO_CHEST_RAFT,
+        EntityTypes26_4.CHERRY_CHEST_BOAT, EntityTypes26_4.PALE_OAK_CHEST_BOAT, EntityTypes26_4.POPLAR_CHEST_BOAT
+    };
+
     // Some servers use silent, invisible sheep as a click target for a separate model.
     // A Java sheep ignores the supplied width and height. Interaction uses both and
     // keeps the original actor ID for clicks, including later dimension updates.
     static EntityTypes26_4 spawnType(final EntityTypes26_4 mapped, final EntityData[] data) {
+        if (mapped == EntityTypes26_4.OAK_BOAT || mapped == EntityTypes26_4.OAK_CHEST_BOAT) {
+            final EntityTypes26_4[] woods = mapped == EntityTypes26_4.OAK_BOAT ? BOATS : CHEST_BOATS;
+            for (final EntityData field : data) {
+                if (field.id() == ActorDataIds.VARIANT.getValue() && field.value() instanceof Number wood
+                    && wood.intValue() >= 0 && wood.intValue() < woods.length) {
+                    return woods[wood.intValue()];
+                }
+            }
+        }
         if (mapped != EntityTypes26_4.SHEEP) {
             return mapped;
         }

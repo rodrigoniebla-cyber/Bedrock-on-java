@@ -1,0 +1,2 @@
+srv "scriptevent it:var"
+for i in $(seq 60); do grep -q "S|USEDONE\|S|CRASH" $S/items/bds.log && break; sleep 1; done; sleep 1

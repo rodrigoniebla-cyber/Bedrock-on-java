@@ -50,7 +50,8 @@ public class BedrockItemType extends Type<BedrockItem> {
             final IntSortedSet validBlockStates = this.blockItemValidBlockStates.get(item.identifier());
             if (validBlockStates != null) { // Block item
                 item.setData(0);
-                if (!validBlockStates.contains(item.blockRuntimeId())) {
+                // Doors and hanging signs come without a block. The server refuses to place them if one is sent back.
+                if (item.blockRuntimeId() != 0 && !validBlockStates.contains(item.blockRuntimeId())) {
                     item.setBlockRuntimeId(validBlockStates.firstInt());
                 }
             } else { // Meta item

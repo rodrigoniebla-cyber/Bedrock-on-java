@@ -17,6 +17,7 @@ import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.Enchantments;
+import com.viaversion.viaversion.api.minecraft.item.data.SuspiciousStewEffect;
 import com.viaversion.viaversion.api.minecraft.item.data.FireworkExplosion;
 import com.viaversion.viaversion.api.minecraft.item.data.PotionContents;
 import io.netty.buffer.ByteBuf;
@@ -141,6 +142,7 @@ public final class CreativeContentStorage extends StoredObject {
         normalizedRequestedItem.setAmount(1);
         final var requested = requestedItem.dataContainer();
         CreativeItem identifierFallback = null;
+        int fallbackScore = 0;
         for (CreativeItem creativeItem : this.items) {
             if (creativeItem.javaItem().identifier() != requestedItem.identifier()) {
                 continue;
@@ -153,15 +155,35 @@ public final class CreativeContentStorage extends StoredObject {
             if (!sameEnchantments(requested, offered)
                 || !samePotion(requested.get(StructuredDataKey.POTION_CONTENTS1_21_2), offered.get(StructuredDataKey.POTION_CONTENTS1_21_2))
                 || !sameExplosion(requested.get(StructuredDataKey.FIREWORK_EXPLOSION), offered.get(StructuredDataKey.FIREWORK_EXPLOSION))
-                || !Arrays.equals(requested.get(StructuredDataKey.SUSPICIOUS_STEW_EFFECTS), offered.get(StructuredDataKey.SUSPICIOUS_STEW_EFFECTS))
+                || !sameStew(requested.get(StructuredDataKey.SUSPICIOUS_STEW_EFFECTS), offered.get(StructuredDataKey.SUSPICIOUS_STEW_EFFECTS))
                 || !Objects.equals(requested.get(StructuredDataKey.OMINOUS_BOTTLE_AMPLIFIER), offered.get(StructuredDataKey.OMINOUS_BOTTLE_AMPLIFIER))) {
                 continue;
             }
-            if (identifierFallback == null) {
+            final int score = score(requested, offered);
+            if (identifierFallback == null || score > fallbackScore) {
                 identifierFallback = creativeItem;
+                fallbackScore = score;
             }
         }
         return identifierFallback != null ? identifierFallback.withAmount(requestedItem.amount()) : null;
+    }
+
+    // Some effects last longer on one edition, but it is still the same stew
+    private static boolean sameStew(final SuspiciousStewEffect[] requested, final SuspiciousStewEffect[] offered) {
+        return Arrays.equals(requested, offered) || requested != null && offered != null
+            && Arrays.equals(Arrays.stream(requested).mapToInt(SuspiciousStewEffect::mobEffect).toArray(),
+            Arrays.stream(offered).mapToInt(SuspiciousStewEffect::mobEffect).toArray());
+    }
+
+    // Horns and banners share one Java item. Prefer the one that sounds or looks the same.
+    private static int score(final StructuredDataContainer requested, final StructuredDataContainer offered) {
+        return (sameComponent(StructuredDataKey.INSTRUMENT26_3, requested, offered) ? 2 : 0)
+            + (requested.has(StructuredDataKey.BANNER_PATTERNS) == offered.has(StructuredDataKey.BANNER_PATTERNS) ? 1 : 0);
+    }
+
+    private static <T> boolean sameComponent(final StructuredDataKey<T> key, final StructuredDataContainer first, final StructuredDataContainer second) {
+        final T a = first.get(key), b = second.get(key);
+        return a == null || b == null ? a == b : comparable(key, a).equals(comparable(key, b));
     }
 
     // Java's creative menu stores a book's enchantments, while translated Bedrock items apply them.

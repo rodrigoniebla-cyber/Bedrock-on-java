@@ -1,3 +1,17 @@
+## 1.6.2
+
+Every item in the game was checked one by one against the official Bedrock server.
+
+- Copper, cherry, bamboo, pale oak and poplar doors and all hanging signs can be placed in Bedrock worlds
+- Lily pads and frogspawn can be placed on water, and glass bottles can be filled from it
+- Boats and rafts have their own wood instead of always looking like oak, and cushions and tropical fish have their own colors
+- Every goat horn is the right one instead of always Ponder, and ominous banners look right in the inventory
+- Red mushroom blocks and sea pickles no longer turn into paper
+- Buckets, harnesses, banner patterns, eggs and about 55 other items have Bedrock's stack size, and spears, crossbows and fishing rods Bedrock's durability
+- Colored sheep no longer turn white on screen
+- In creative, a refused item no longer makes the items picked with it disappear from view
+- Thrown eggs and splash potions have the right particles
+
 ## 1.6.1
 
 - Eating or drinking several in a row no longer skips one or pulls you back while you walk

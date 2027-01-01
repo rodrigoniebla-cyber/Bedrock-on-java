@@ -17,6 +17,8 @@
  */
 package net.raphimc.viabedrock.protocol.rewriter;
 
+import net.raphimc.viabedrock.protocol.data.ProtocolConstants;
+import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
 import net.raphimc.viabedrock.api.model.entity.PlayerEntity;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -171,11 +173,7 @@ public final class EntityMetadataRewriter {
                 }
 
                 if (entity.javaType().is(EntityTypes26_4.SHEEP)) {
-                    byte sheepBitMask = 0;
-                    if (bedrockFlags.contains(ActorFlags.SHEARED)) {
-                        sheepBitMask |= 0x10;
-                    }
-                    javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.WOOL), VersionedTypes.V26_4.entityDataTypes().byteType, sheepBitMask));
+                    addSheepWool(entity, javaEntityData);
                 }
 
                 if (entity.javaType().is(EntityTypes26_4.SNIFFER)) {
@@ -317,10 +315,14 @@ public final class EntityMetadataRewriter {
                         };
                         javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.VARIANT), VersionedTypes.V26_4.entityDataTypes().frogVariantType, javaVariant));
                     }
-                    case TROPICAL_FISH -> {
-                        //TODO: Remap tropical fish variants properly
-                        //javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.TYPE_VARIANT), VersionedTypes.V26_4.entityDataTypes().varIntType, variant));
-                    }
+                    case TROPICAL_FISH -> addTropicalFishVariant(entity, javaEntityData);
+                    // Cushions still use the old dye numbers, which count from black to white
+                    case CUSHION -> javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.COLOR),
+                        VersionedTypes.V26_4.entityDataTypes().dyeColorType, 15 - Math.max(0, Math.min(15, variant))));
+                    case OAK_BOAT, SPRUCE_BOAT, BIRCH_BOAT, JUNGLE_BOAT, ACACIA_BOAT, DARK_OAK_BOAT, MANGROVE_BOAT, BAMBOO_RAFT, CHERRY_BOAT, PALE_OAK_BOAT, POPLAR_BOAT,
+                         OAK_CHEST_BOAT, SPRUCE_CHEST_BOAT, BIRCH_CHEST_BOAT, JUNGLE_CHEST_BOAT, ACACIA_CHEST_BOAT, DARK_OAK_CHEST_BOAT, MANGROVE_CHEST_BOAT,
+                         BAMBOO_CHEST_RAFT, CHERRY_CHEST_BOAT, PALE_OAK_CHEST_BOAT, POPLAR_CHEST_BOAT -> {
+                    } // The wood picked the entity when it spawned
                     case PUFFERFISH -> {
                     } // For some reason bedrock sends the puffed state here as well as in the PUFFED_STATE Actor ID so we ignore this one
                     case SHULKER -> {
@@ -374,8 +376,16 @@ public final class EntityMetadataRewriter {
 
             }
             case MARK_VARIANT, TRADE_TIER -> {
+                if (entity.javaType().is(EntityTypes26_4.TROPICAL_FISH)) {
+                    addTropicalFishVariant(entity, javaEntityData);
+                }
                 if (entity.javaType().is(EntityTypes26_4.VILLAGER) || entity.javaType().is(EntityTypes26_4.ZOMBIE_VILLAGER)) {
                     addVillagerData(entity, javaEntityData);
+                }
+            }
+            case COLOR_2_INDEX -> {
+                if (entity.javaType().is(EntityTypes26_4.TROPICAL_FISH)) {
+                    addTropicalFishVariant(entity, javaEntityData);
                 }
             }
             case COLOR_INDEX -> {
@@ -385,11 +395,8 @@ public final class EntityMetadataRewriter {
                     case WOLF, CAT -> {
                         javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.COLLAR_COLOR), VersionedTypes.V26_4.entityDataTypes().varIntType, javaColorIndex));
                     }
-                    case SHEEP -> { // TODO: This seems to get overwritten by the entity flags sheared value, need to combine both
-                        byte sheepBitMask = 0;
-                        sheepBitMask |= (byte) (javaColorIndex & 0x0F); // Lower 4 bits for color
-                        javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.WOOL), VersionedTypes.V26_4.entityDataTypes().byteType, sheepBitMask));
-                    }
+                    case TROPICAL_FISH -> addTropicalFishVariant(entity, javaEntityData);
+                    case SHEEP -> addSheepWool(entity, javaEntityData);
                     default -> {
                         if (javaColorIndex != 0) { // For some reason bedrock seems to send color index 0 for many entities that don't have colors
                             ViaBedrock.getPlatform().getLogger().warning("Received non-zero COLOR_INDEX " + javaColorIndex + " for unsupported entity " + entity.type());
@@ -928,6 +935,16 @@ public final class EntityMetadataRewriter {
 
                 switch (enumProperty.identifier()) {
                     case "minecraft:climate_variant" -> {
+                        if (entity.javaType().is(EntityTypes26_4.EGG)) {
+                            final String egg = switch (value) {
+                                case "warm" -> "minecraft:brown_egg";
+                                case "cold" -> "minecraft:blue_egg";
+                                default -> "minecraft:egg";
+                            };
+                            javaEntityData.add(new EntityData(entity.getJavaEntityDataIndex(EntityDataFields.ITEM_STACK), VersionedTypes.V26_4.entityDataTypes().itemType,
+                                new StructuredItem(BedrockProtocol.MAPPINGS.getJavaItems().get(egg), 1, ProtocolConstants.createStructuredDataContainer())));
+                            continue;
+                        }
                         final String namespacedVariant = Key.namespaced(value);
 
                         final String registryName = switch (entity.javaType()) {
@@ -1069,6 +1086,32 @@ public final class EntityMetadataRewriter {
             case LONG -> (long) data.getValue();
             default -> throw new IllegalArgumentException("Unsupported number type: " + data.dataType());
         };
+    }
+
+    private static void addSheepWool(final Entity entity, final List<EntityData> javaEntityData) {
+        javaEntityData.add(new EntityData(
+            entity.getJavaEntityDataIndex(EntityDataFields.WOOL), VersionedTypes.V26_4.entityDataTypes().byteType,
+            sheepWool(storedNumber(entity, ActorDataIds.COLOR_INDEX, 0), entity.entityFlags().contains(ActorFlags.SHEARED))
+        ));
+    }
+
+    /** Java keeps the color and the missing wool in one value, so each has to repeat the other. */
+    static byte sheepWool(final int color, final boolean sheared) {
+        return (byte) (color & 15 | (sheared ? 16 : 0));
+    }
+
+    private static void addTropicalFishVariant(final Entity entity, final List<EntityData> javaEntityData) {
+        javaEntityData.add(new EntityData(
+            entity.getJavaEntityDataIndex(EntityDataFields.TYPE_VARIANT),
+            VersionedTypes.V26_4.entityDataTypes().varIntType,
+            tropicalFishVariant(storedNumber(entity, ActorDataIds.VARIANT, 0), storedNumber(entity, ActorDataIds.MARK_VARIANT, 0),
+                storedNumber(entity, ActorDataIds.COLOR_INDEX, 0), storedNumber(entity, ActorDataIds.COLOR_2_INDEX, 0))
+        ));
+    }
+
+    /** Java packs the fish's size, pattern and both colors into one number. */
+    static int tropicalFishVariant(final int size, final int pattern, final int bodyColor, final int patternColor) {
+        return size & 1 | Math.max(0, Math.min(5, pattern)) << 8 | (bodyColor & 15) << 16 | (patternColor & 15) << 24;
     }
 
     private static void addVillagerData(final Entity entity, final List<EntityData> javaEntityData) {

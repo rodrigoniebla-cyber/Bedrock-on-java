@@ -191,7 +191,7 @@ public final class InteractionPackets {
             final BedrockItem held = inventoryContainer.getSelectedHotbarItem();
             if (placement != null && (placement.pickup()
                 ? "minecraft:bucket".equals(items.getItems().inverse().get(held.identifier()))
-                : items.isBoatItem(held))) {
+                : items.isBoatItem(held) || usedOnWater(items.getItems().inverse().get(held.identifier())))) {
                 wrapper.cancel();
                 final BlockPosition position = placement.position();
                 final Direction direction = placement.direction();
@@ -203,13 +203,14 @@ public final class InteractionPackets {
                     && CustomBlockTags.WATER.equals(blockStates.tag(overlayState));
                 final int clickedState = overlayWater ? overlayState : baseState;
                 final boolean water = CustomBlockTags.WATER.equals(blockStates.tag(clickedState));
-                final BlockPosition result = placement.pickup() || water ? position : position.getRelative(direction.blockFace());
+                // Boats and bottles use the water itself, while plants land on top of it.
+                final BlockPosition result = placement.pickup() || water && held.blockRuntimeId() == 0 ? position : position.getRelative(direction.blockFace());
                 if (placement.pickup()) {
                     // Keep Java's predicted pickup until the host confirms the source change or the normal rollback expires.
                     wrapper.user().get(BlockPlacementPredictionTracker.class).trackFluidChange(sequence, position, System.nanoTime());
                 }
                 sendUseOn(wrapper, entityTracker.getClientPlayer(), inventoryContainer, position, result, direction,
-                    placement.click(), clickedState, !placement.pickup(), held);
+                    placement.click(), clickedState, items.isBoatItem(held), held);
                 PacketFactory.sendJavaBlockChangedAck(wrapper.user(), sequence);
                 return;
             }
@@ -369,6 +370,10 @@ public final class InteractionPackets {
             }
         });
 
+    }
+
+    static boolean usedOnWater(final String identifier) {
+        return "minecraft:waterlily".equals(identifier) || "minecraft:frog_spawn".equals(identifier) || "minecraft:glass_bottle".equals(identifier);
     }
 
     static boolean occupiesTowerTarget(final BlockPosition target, final Position3f eyes, final float eyeOffset, final float pitch) {

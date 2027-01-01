@@ -40,13 +40,30 @@ import net.raphimc.viabedrock.protocol.BedrockProtocol;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.Enchant_Type;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
 import net.raphimc.viabedrock.protocol.storage.MapTracker;
+import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
+import net.raphimc.viabedrock.api.util.TextUtil;
 
 import java.util.logging.Level;
 
 public final class ItemDataRewriter {
 
+    private static final int GOAT_HORN = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:goat_horn");
+    private static final int WHITE_BANNER = BedrockProtocol.MAPPINGS.getJavaItems().get("minecraft:white_banner");
+    // In the order of Bedrock's item data
+    private static final String[] HORNS = {"ponder", "sing", "seek", "feel", "admire", "call", "yearn", "dream"};
+    private static final String[] OMINOUS_PATTERNS = {"mr", "bs", "cs", "bo", "ms", "hh", "mc", "bo"};
+    private static final DyeColor[] OMINOUS_COLORS = {DyeColor.CYAN, DyeColor.LIGHT_GRAY, DyeColor.GRAY, DyeColor.LIGHT_GRAY,
+        DyeColor.BLACK, DyeColor.LIGHT_GRAY, DyeColor.LIGHT_GRAY, DyeColor.BLACK};
+
     // BedrockTag can be null
     public static void handleItem(final UserConnection user, final BedrockItem bedrockItem, final CompoundTag bedrockTag, final Item javaItem) {
+
+        if (javaItem.identifier() == GOAT_HORN && bedrockItem.data() >= 0 && bedrockItem.data() < HORNS.length) {
+            final int horn = registryId("minecraft:instrument", HORNS[bedrockItem.data()] + "_goat_horn");
+            if (horn != -1) {
+                javaItem.dataContainer().set(StructuredDataKey.INSTRUMENT26_3, Holder.of(horn));
+            }
+        }
 
         if (bedrockTag != null) {
 
@@ -70,6 +87,16 @@ public final class ItemDataRewriter {
                     }
                 }
                 javaItem.dataContainer().set(StructuredDataKey.BANNER_PATTERNS, layers.toArray(new BannerPatternLayer[0]));
+            }
+
+            if (javaItem.identifier() == WHITE_BANNER && bedrockTag.get("Type") instanceof NumberTag type && type.asInt() == 1) {
+                final BannerPatternLayer[] layers = new BannerPatternLayer[OMINOUS_PATTERNS.length];
+                for (int i = 0; i < layers.length; i++) {
+                    layers[i] = new BannerPatternLayer(Holder.of(BannerPatterns.javaId(OMINOUS_PATTERNS[i])), OMINOUS_COLORS[i].javaId());
+                }
+                javaItem.dataContainer().set(StructuredDataKey.BANNER_PATTERNS, layers);
+                javaItem.dataContainer().set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt(
+                    user.get(ResourcePackStorage.class).getTexts().get("item.banner.illager_captain.name")));
             }
 
             if (bedrockTag.get("Trim") instanceof CompoundTag trim) {

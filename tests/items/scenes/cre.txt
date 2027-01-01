@@ -1,0 +1,1 @@
+srv "scriptevent it:creative"; for i in $(seq 120); do grep -q "S|USEDONE\|S|CRASH" $S/items/bds.log && break; sleep 1; done; sleep 1

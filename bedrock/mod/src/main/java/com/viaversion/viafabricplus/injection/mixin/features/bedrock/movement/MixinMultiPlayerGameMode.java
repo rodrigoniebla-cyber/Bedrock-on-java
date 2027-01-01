@@ -371,19 +371,36 @@ public abstract class MixinMultiPlayerGameMode {
         return hit.getType() == HitResult.Type.BLOCK && player.level().getFluidState(hit.getBlockPos()).isSource() ? hit : null;
     }
 
+    @Unique
+    private BlockHitResult viaFabricPlus$fluidHit;
+
+    @Inject(method = "lambda$useItem$0", at = @At("HEAD"))
+    private void findFluidHit(final InteractionHand hand, final Player player,
+                              final MutableObject<InteractionResult> result, final int sequence,
+                              final CallbackInfoReturnable<Packet<?>> cir) {
+        // Look before the item is used. A lily pad placed by Java would be in the way afterwards.
+        this.viaFabricPlus$fluidHit = viaFabricPlus$usesFluidHit(player.getItemInHand(hand))
+            && player.pick(player.blockInteractionRange(), 1F, true) instanceof BlockHitResult hit
+            && hit.getType() == HitResult.Type.BLOCK ? hit : null;
+    }
+
     @Inject(method = "lambda$useItem$0", at = @At("RETURN"))
-    private void captureBoatPlacement(final InteractionHand hand, final Player player,
+    private void captureFluidHit(final InteractionHand hand, final Player player,
                                       final MutableObject<InteractionResult> result, final int sequence,
                                       final CallbackInfoReturnable<Packet<?>> cir) {
-        if (!result.getValue().consumesAction() || hand != InteractionHand.MAIN_HAND
-            || !(player.getItemInHand(hand).getItem() instanceof BoatItem)
-            || !ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
-            return;
-        }
-        if (player.pick(player.blockInteractionRange(), 1F, true) instanceof BlockHitResult hit
-            && hit.getType() == HitResult.Type.BLOCK) {
+        // The hand can be empty by now, if this was the last item.
+        final BlockHitResult hit = this.viaFabricPlus$fluidHit;
+        this.viaFabricPlus$fluidHit = null;
+        if (hit != null && result.getValue().consumesAction() && hand == InteractionHand.MAIN_HAND
+            && ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
             this.viaFabricPlus$rememberHit(hit, sequence, false);
         }
+    }
+
+    /** Items whose Java use looks through the block hit and targets the fluid itself. */
+    @Unique
+    private static boolean viaFabricPlus$usesFluidHit(final ItemStack stack) {
+        return stack.getItem() instanceof BoatItem || stack.is(Items.LILY_PAD) || stack.is(Items.FROGSPAWN) || stack.is(Items.GLASS_BOTTLE);
     }
 
     @Unique
@@ -396,6 +413,12 @@ public abstract class MixinMultiPlayerGameMode {
         channel.eventLoop().execute(() -> channel.attr(FluidItemHit.HIT).set(snapshot));
     }
 
+    @Unique
+    private boolean viaFabricPlus$aimsAtFluid(final Player player) {
+        return player.pick(player.blockInteractionRange(), 1F, true) instanceof BlockHitResult hit
+            && hit.getType() == HitResult.Type.BLOCK && !player.level().getFluidState(hit.getBlockPos()).isEmpty();
+    }
+
     @Inject(method = "lambda$useItemOn$0", at = @At("RETURN"))
     private void skipFluidUseOnFallback(final MutableObject<InteractionResult> result, final LocalPlayer player,
                                        final InteractionHand hand, final BlockHitResult hit, final int sequence,
@@ -405,7 +428,8 @@ public abstract class MixinMultiPlayerGameMode {
             return;
         }
         // Java may click a solid block behind water before trying the fluid-aware item use.
-        if (player.getItemInHand(hand).getItem() instanceof BoatItem
+        if (viaFabricPlus$usesFluidHit(player.getItemInHand(hand)) && this.viaFabricPlus$aimsAtFluid(player)
+            || player.getItemInHand(hand).getItem() instanceof BoatItem
             || player.getItemInHand(hand).is(Items.BUCKET) && this.viaFabricPlus$bucketSource(player) != null) {
             final var channel = this.connection.getConnection().channel;
             channel.eventLoop().execute(() -> channel.attr(FluidItemHit.SKIP_USE_ON).set(sequence));

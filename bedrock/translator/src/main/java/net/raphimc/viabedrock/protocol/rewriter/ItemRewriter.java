@@ -202,13 +202,11 @@ public class ItemRewriter extends StoredObject {
         final Map<BlockState, BedrockMappingData.JavaItemMapping> blockItemMappings = BedrockProtocol.MAPPINGS.getBedrockToJavaBlockItems().get(identifier);
         if (blockItemMappings != null) {
             final IntSortedSet validBlockStates = this.blockItemValidBlockStates.get(bedrockItem.identifier());
-            if (bedrockItem.blockRuntimeId() == 0 && validBlockStates != null) {
-                // Manually constructed items might not have a valid block state set.
-                bedrockItem.setBlockRuntimeId(validBlockStates.firstInt());
-            }
-            javaItemMapping = validBlockStates == null && bedrockItem.blockRuntimeId() == 0
+            // Doors, hanging signs and manually constructed items have no block. Keep it that way, because the server compares it.
+            final int blockRuntimeId = bedrockItem.blockRuntimeId() == 0 && validBlockStates != null ? validBlockStates.firstInt() : bedrockItem.blockRuntimeId();
+            javaItemMapping = validBlockStates == null && blockRuntimeId == 0
                 ? unambiguousBlockItemMapping(blockItemMappings)
-                : blockItemMappings.get(this.user().get(BlockStateRewriter.class).blockState(bedrockItem.blockRuntimeId()));
+                : blockItemMapping(blockItemMappings, this.user().get(BlockStateRewriter.class).blockState(blockRuntimeId));
         } else {
             final String newIdentifier = BedrockProtocol.MAPPINGS.getBedrockItemUpgrader().upgradeMetaItem(identifier, meta);
             if (newIdentifier != null) {
@@ -251,7 +249,12 @@ public class ItemRewriter extends StoredObject {
             }
             if (javaItemMapping.name() != null) {
                 final ResourcePackStorage resourcePackStorage = this.user().get(ResourcePackStorage.class);
-                data.set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt(resourcePackStorage.getTexts().get(javaItemMapping.name())));
+                final String name = resourcePackStorage.getTexts().get(javaItemMapping.name());
+                data.set(StructuredDataKey.ITEM_NAME, TextUtil.stringToNbt(name));
+                if (data.has(StructuredDataKey.POTION_CONTENTS1_21_2)) {
+                    // Java names potions after their effect and ignores the item name.
+                    data.set(StructuredDataKey.CUSTOM_NAME, TextUtil.stringToNbt("§r" + name));
+                }
                 data.set(StructuredDataKey.LORE, new Tag[]{TextUtil.stringToNbt("§7[ViaBedrock] Mapped item: " + identifier)});
             }
             javaItem = new StructuredItem(javaItemMapping.id(), bedrockItem.amount(), data);
@@ -310,6 +313,17 @@ public class ItemRewriter extends StoredObject {
             }
         }
 
+        if (javaItemMapping != null) {
+            final Integer durability = BedrockProtocol.MAPPINGS.differentDurability(identifier);
+            if (durability != null) {
+                javaItem.dataContainer().set(StructuredDataKey.MAX_DAMAGE, durability);
+            }
+            final Integer stackSize = BedrockProtocol.MAPPINGS.differentStackSize(identifier);
+            if (stackSize != null) {
+                javaItem.dataContainer().set(StructuredDataKey.MAX_STACK_SIZE, stackSize);
+            }
+        }
+
         ItemDataRewriter.handleItem(this.user(), bedrockItem, bedrockTag, javaItem);
 
         final String tag = BedrockProtocol.MAPPINGS.getBedrockCustomItemTags().get(identifier);
@@ -318,6 +332,12 @@ public class ItemRewriter extends StoredObject {
         }
 
         return javaItem;
+    }
+
+    // Servers can send an item in any state of its block, for example a sea pickle that would be dead on land.
+    static BedrockMappingData.JavaItemMapping blockItemMapping(final Map<BlockState, BedrockMappingData.JavaItemMapping> mappings, final BlockState state) {
+        final BedrockMappingData.JavaItemMapping mapping = mappings.get(state);
+        return mapping != null ? mapping : unambiguousBlockItemMapping(mappings);
     }
 
     private static BedrockMappingData.JavaItemMapping unambiguousBlockItemMapping(final Map<BlockState, BedrockMappingData.JavaItemMapping> mappings) {
@@ -444,35 +464,7 @@ public class ItemRewriter extends StoredObject {
             return Math.max(1, itemDefinition.maxStackSize());
         }
 
-        return vanillaMaxStackSize(identifier);
-    }
-
-    private static int vanillaMaxStackSize(final String identifier) {
-        final String item = Key.stripMinecraftNamespace(identifier);
-        if (item.equals("ender_pearl") || item.equals("snowball") || item.equals("egg")
-            || item.equals("honey_bottle") || item.equals("armor_stand") || item.equals("written_book")
-            || item.endsWith("_sign") || item.endsWith("_hanging_sign") || item.endsWith("_banner")) {
-            return 16;
-        }
-        if (item.endsWith("_bed") || item.endsWith("_boat") || item.endsWith("_chest_boat")
-            || item.endsWith("_minecart") || item.endsWith("_bucket") || item.endsWith("_sword")
-            || item.endsWith("_shovel") || item.endsWith("_pickaxe") || item.endsWith("_axe")
-            || item.endsWith("_hoe") || item.endsWith("_spear") || item.endsWith("_helmet")
-            || item.endsWith("_chestplate") || item.endsWith("_leggings") || item.endsWith("_boots")
-            || item.endsWith("_horse_armor") || item.equals("wolf_armor") || item.startsWith("music_disc_")
-            || item.equals("bow") || item.equals("crossbow") || item.equals("trident")
-            || item.equals("shield") || item.equals("mace") || item.equals("shears")
-            || item.equals("brush") || item.equals("flint_and_steel") || item.equals("fishing_rod")
-            || item.equals("carrot_on_a_stick") || item.equals("warped_fungus_on_a_stick")
-            || item.equals("saddle") || item.equals("elytra") || item.equals("enchanted_book")
-            || item.equals("potion") || item.equals("splash_potion") || item.equals("lingering_potion")
-            || item.equals("ominous_bottle") || item.equals("mushroom_stew") || item.equals("rabbit_stew")
-            || item.equals("beetroot_soup") || item.equals("suspicious_stew") || item.equals("cake")
-            || item.equals("totem_of_undying") || item.equals("goat_horn") || item.equals("spyglass")
-            || item.equals("bundle") || item.endsWith("_bundle") || item.endsWith("_shulker_box") || item.equals("shulker_box")) {
-            return 1;
-        }
-        return 64;
+        return BedrockProtocol.MAPPINGS.maxStackSize(identifier);
     }
 
     /** @return the id of the bundle's contents or null if the item isn't a bundle */

@@ -1,0 +1,2 @@
+srv "scriptevent it:use"
+for i in $(seq ${LIM:-1500}); do grep -q "S|USEDONE\|S|CRASH" $S/items/bds.log && break; sleep 1; done; import -window root $S/items/end.png

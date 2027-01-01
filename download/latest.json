@@ -1,9 +1,9 @@
 {
-    "version": "1.6.1",
+    "version": "1.6.2",
     "minecraft": [
         "26.4",
         "26.4.1"
     ],
-    "file": "edition-switch-1.6.1.jar",
-    "sha512": "582e824a92661ffa04c061d0618455df3efc157d462a8d954c43cd9d1567bf25e53654ac6efbcf3c534e42ad4a95664bc803038143c7abf618dd4fdd42232802"
+    "file": "edition-switch-1.6.2.jar",
+    "sha512": "53cd0e87b12869c48001bb638144d19e89567116df22f473c39293d79759c49862aa42235c7e5d1ac744e375ba8113b40c9b09c0c02b8d86e61929577160ad2b"
 }

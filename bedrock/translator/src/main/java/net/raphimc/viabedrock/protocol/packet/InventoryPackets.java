@@ -1741,7 +1741,10 @@ public final class InventoryPackets {
 
         final CreativeContentStorage.CreativeItem creativeItem = user.get(CreativeContentStorage.class).find(item);
         if (creativeItem == null) {
-            PacketFactory.sendJavaContainerSetContent(user, inventoryTracker.getInventoryContainer());
+            // Other slots can still be waiting for the host, so only take back this one.
+            if (target != null) {
+                PacketFactory.sendJavaContainerSetSlot(user, target.container(), target.slot());
+            }
             return;
         }
         if (target != null && isCreativeInventoryEcho(target.item(), creativeItem.bedrockItem())) {

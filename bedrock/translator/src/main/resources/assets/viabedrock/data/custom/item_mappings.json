@@ -11667,6 +11667,12 @@
     "block": {
       "minecraft:red_mushroom_block[huge_mushroom_bits=14]": {
         "java_id": "minecraft:red_mushroom_block"
+      },
+      "minecraft:red_mushroom_block[huge_mushroom_bits=15]": {
+        "java_id": "minecraft:red_mushroom_block"
+      },
+      "minecraft:red_mushroom_block[huge_mushroom_bits=0]": {
+        "java_id": "minecraft:red_mushroom_block"
       }
     }
   },

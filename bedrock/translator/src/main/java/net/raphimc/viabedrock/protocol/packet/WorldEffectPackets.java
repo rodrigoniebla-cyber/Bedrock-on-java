@@ -329,15 +329,17 @@ public final class WorldEffectPackets {
 
             if ((rawLevelEvent & LevelEvent.ParticleLegacyEvent.getValue()) != 0 || rawLevelEvent == LevelEvent.ParticleGenericSpawn.getValue()) {
                 wrapper.setPacketType(ClientboundPackets26_4.LEVEL_PARTICLES);
-                final int rawParticleType = rawLevelEvent == LevelEvent.ParticleGenericSpawn.getValue() ? data : rawLevelEvent & ~LevelEvent.ParticleLegacyEvent.getValue();
+                // Generic spawns carry the particle in the lower half of the data and the item it breaks from in the upper half.
+                final boolean genericSpawn = rawLevelEvent == LevelEvent.ParticleGenericSpawn.getValue();
+                final int rawParticleType = genericSpawn ? data & 0xFFFF : rawLevelEvent & ~LevelEvent.ParticleLegacyEvent.getValue();
                 final ParticleType particleType = ParticleType.getByValue(rawParticleType);
                 if (particleType == null) {
                     ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Unknown particle type: " + rawParticleType);
                     wrapper.cancel();
                     return;
                 }
-                if (rawLevelEvent == LevelEvent.ParticleGenericSpawn.getValue()) {
-                    data = 0;
+                if (genericSpawn) {
+                    data = particleType == ParticleType.IconCrack || particleType == ParticleType.Food ? data & 0xFFFF0000 : 0;
                 }
                 final BedrockMappingData.JavaParticle javaParticle = BedrockProtocol.MAPPINGS.getBedrockToJavaLevelEventParticles().get(particleType);
                 if (javaParticle != null) {

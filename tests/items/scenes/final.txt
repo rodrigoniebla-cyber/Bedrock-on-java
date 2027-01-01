@@ -1,0 +1,45 @@
+cnt() { grep -c "S|USEDONE" $S/items/bds.log; }
+ev() { srv "scriptevent it:some $1 $2 $3"; SENT=$((SENT+1)); for i in $(seq 200); do [ $(cnt) -ge $SENT ] && break; sleep .5; done; }
+SENT=0
+ev stone under cherry_hanging_sign,dark_oak_hanging_sign,mangrove_hanging_sign,oak_hanging_sign,pale_oak_hanging_sign,jungle_hanging_sign,spruce_hanging_sign,crimson_hanging_sign,acacia_hanging_sign,bamboo_hanging_sign,birch_hanging_sign,poplar_hanging_sign,warped_hanging_sign,spore_blossom,hanging_roots,weeping_vines,pale_hanging_moss,lantern,soul_lantern,iron_chain,glow_berries,pointed_dripstone,icicle,waxed_exposed_copper_lantern,weathered_copper_lantern,oxidized_copper_lantern,waxed_weathered_copper_lantern,waxed_copper_lantern,soul_lantern,sea_lantern,copper_lantern,exposed_copper_lantern,waxed_oxidized_copper_lantern
+ev stone side cherry_hanging_sign,dark_oak_hanging_sign,mangrove_hanging_sign,oak_hanging_sign,pale_oak_hanging_sign,jungle_hanging_sign,spruce_hanging_sign,crimson_hanging_sign,acacia_hanging_sign,bamboo_hanging_sign,birch_hanging_sign,poplar_hanging_sign,warped_hanging_sign,birch_sign,mangrove_sign,crimson_sign,jungle_sign,acacia_sign,pale_oak_sign,oak_sign,cherry_sign,dark_oak_sign,poplar_sign,bamboo_sign,spruce_sign,warped_sign,tripwire_hook,painting,ladder,vine,frame,glow_frame,torch,redstone_torch,soul_torch,copper_torch,lever,glow_lichen,sculk_vein,resin_clump,bell,horn_coral_fan,dark_oak_button,player_head,cherry_button,dead_horn_coral_fan,dragon_head,acacia_button,zombie_head,dead_tube_coral_fan,dead_bubble_coral_fan,warped_button,jungle_button,fire_coral_fan,crimson_button,brain_coral_fan,pale_oak_button,bubble_coral_fan,dead_fire_coral_fan,stone_button,piglin_head,mangrove_button,tube_coral_fan,bamboo_button,wither_skeleton_skull,creeper_head,poplar_button,polished_blackstone_button,skeleton_skull,spruce_button,dead_brain_coral_fan,wooden_button,birch_button
+ev oak_log side shelf_mushroom,cocoa_beans,iron_axe,golden_axe,copper_axe,wooden_axe,stone_axe,netherite_axe,diamond_axe
+ev jungle_log side cocoa_beans
+ev farmland - wheat_seeds,pumpkin_seeds,melon_seeds,beetroot_seeds,torchflower_seeds,pitcher_pod,carrot,potato
+ev soul_sand - nether_wart
+ev sand - cactus,deadbush,sugar_cane,bamboo
+ev end_stone - chorus_flower,chorus_plant
+ev lava - bucket
+ev powder_snow - bucket
+ev obsidian - end_crystal
+ev end_portal_frame - ender_eye
+ev clay - small_dripleaf_block,big_dripleaf
+ev mud - mangrove_propagule
+ev jukebox - music_disc_otherside,music_disc_relic,music_disc_13,music_disc_wait,music_disc_mall,music_disc_precipice,music_disc_mellohi,music_disc_far,music_disc_lava_chicken,music_disc_11,music_disc_creator_music_box,music_disc_chirp,music_disc_creator,music_disc_tears,music_disc_ward,music_disc_strad,music_disc_pigstep,music_disc_flurry,music_disc_5,music_disc_bounce,music_disc_stal,music_disc_cat,music_disc_blocks
+ev exposed_copper - iron_axe,golden_axe,copper_axe,wooden_axe,stone_axe,netherite_axe,diamond_axe,honeycomb
+ev cauldron - water_bucket,lava_bucket,powder_snow_bucket,potion
+ev composter - wheat,wheat_seeds,pumpkin_seeds,bread,cookie,apple,cake,kelp,sugar_cane,moss_block,rotten_flesh
+ev lectern - book,writable_book
+ev respawn_anchor - glowstone
+ev lodestone - compass
+ev pumpkin side shears
+ev decorated_pot - diamond
+ev tnt - flint_and_steel,fire_charge
+ev wheat - bone_meal
+ev mob:happy_ghast mob magenta_harness,green_harness,light_gray_harness,cyan_harness,gray_harness,orange_harness,light_blue_harness,purple_harness,red_harness,brown_harness,pink_harness,lime_harness,black_harness,yellow_harness,white_harness,blue_harness
+ev mob:horse mob iron_horse_armor,netherite_horse_armor,golden_horse_armor,diamond_horse_armor,leather_horse_armor,copper_horse_armor,saddle
+ev mob:nautilus mob golden_nautilus_armor,copper_nautilus_armor,diamond_nautilus_armor,iron_nautilus_armor,netherite_nautilus_armor,saddle
+ev mob:wolf mob wolf_armor,bone
+ev mob:pig mob saddle,carrot,lead,name_tag
+ev mob:cow mob bucket,wheat,lead
+ev mob:sheep mob white_dye,magenta_dye,brown_dye,green_dye,gray_dye,blue_dye,yellow_dye,cyan_dye,red_dye,light_gray_dye,orange_dye,lime_dye,pink_dye,black_dye,light_blue_dye,purple_dye,shears,wheat
+ev water - waterlily,frog_spawn,glass_bottle,kelp,seagrass,bucket
+ev rail up command_block_minecart,hopper_minecart,minecart,chest_minecart,tnt_minecart
+ev flower_pot up poppy,dandelion,blue_orchid,allium,azure_bluet,red_tulip,orange_tulip,white_tulip,pink_tulip,oxeye_daisy,cornflower,lily_of_the_valley,wither_rose,torchflower,open_eyeblossom,closed_eyeblossom,golden_dandelion,cactus,bamboo,deadbush,fern,red_mushroom,brown_mushroom,crimson_fungus,warped_fungus,crimson_roots,warped_roots,azalea,flowering_azalea,mangrove_propagule,poplar_sapling,oak_sapling,spruce_sapling,dark_oak_sapling,acacia_sapling,birch_sapling,cherry_sapling,pale_oak_sapling,jungle_sapling
+ev 'standing_sign("ground_sign_direction"=8)' up white_dye,magenta_dye,brown_dye,green_dye,gray_dye,blue_dye,yellow_dye,cyan_dye,red_dye,light_gray_dye,orange_dye,lime_dye,pink_dye,black_dye,light_blue_dye,purple_dye,glow_ink_sac,ink_sac,honeycomb,honeycomb
+ev campfire up beef,porkchop,chicken,mutton,rabbit,cod,salmon,potato,kelp
+ev 'chiseled_bookshelf("direction"=2)' side book,enchanted_book,writable_book
+ev suspicious_sand up brush
+ev mob:cod mob water_bucket,water_bucket,water_bucket
+ev pond - acacia_boat,dark_oak_chest_boat,pale_oak_boat,birch_chest_boat,bamboo_chest_raft,poplar_boat,mangrove_chest_boat,birch_boat,cherry_boat,jungle_chest_boat,acacia_chest_boat,mangrove_boat,cherry_chest_boat,dark_oak_boat,spruce_chest_boat,poplar_chest_boat,oak_boat,jungle_boat,spruce_boat,oak_chest_boat,bamboo_raft,pale_oak_chest_boat
+sleep 1
