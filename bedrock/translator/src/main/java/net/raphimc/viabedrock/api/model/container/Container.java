@@ -25,6 +25,7 @@ import net.raphimc.viabedrock.ViaBedrock;
 import net.raphimc.viabedrock.api.model.container.dynamic.BundleContainer;
 import net.raphimc.viabedrock.api.model.container.player.InventoryContainer;
 import net.raphimc.viabedrock.api.util.PacketFactory;
+import net.raphimc.viabedrock.protocol.BedrockProtocol;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerType;
 import net.raphimc.viabedrock.protocol.data.enums.java.generated.ContainerInput;
@@ -354,8 +355,22 @@ public abstract class Container {
             gridItems[i] = tracker.getHudContainer().getItem(gridSlots[i]);
         }
 
-        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(gridItems, gridSlots, gridWidth, this.craftingStations());
+        CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(gridItems, gridSlots, gridWidth, this.craftingStations());
+        if (recipe == null) {
+            recipe = this.specialRecipe(gridItems, gridSlots, gridWidth);
+        }
         tracker.getHudContainer().setItem(50, recipe != null ? recipe.output() : BedrockItem.empty());
+    }
+
+    private CraftingRecipeStorage.Match specialRecipe(final BedrockItem[] gridItems, final int[] gridSlots, final int gridWidth) {
+        if (!this.craftingStations().contains("crafting_table")) {
+            return null;
+        }
+        final ItemRewriter items = this.user.get(ItemRewriter.class);
+        final SpecialRecipes.Result result = SpecialRecipes.find(gridItems, gridSlots, gridWidth, item -> items.getItems().inverse().get(item.identifier()),
+            identifier -> items.getItems().get(identifier), BedrockProtocol.MAPPINGS::maxDurability);
+        final int networkId = result != null ? this.user.get(CraftingRecipeStorage.class).multiRecipe(result.recipe()) : 0;
+        return networkId != 0 ? new CraftingRecipeStorage.Match(networkId, result.output(), result.consumed()) : null;
     }
 
     private List<InventoryStackRequest.Action> handleCrafting(final byte button, final ContainerInput action,
@@ -381,7 +396,10 @@ public abstract class Container {
             gridSlots[i] = gridStart + i;
             gridItems[i] = hud.getItem(gridSlots[i]);
         }
-        final CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(output, gridItems, gridSlots, gridWidth, this.craftingStations());
+        CraftingRecipeStorage.Match recipe = this.user.get(CraftingRecipeStorage.class).find(output, gridItems, gridSlots, gridWidth, this.craftingStations());
+        if (recipe == null) {
+            recipe = this.specialRecipe(gridItems, gridSlots, gridWidth);
+        }
         if (recipe == null) {
             ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Could not match Bedrock recipe for crafting output " + output.identifier());
             return List.of();

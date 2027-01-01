@@ -18,6 +18,10 @@
 package net.raphimc.viabedrock.protocol.rewriter.blockentity;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import net.raphimc.viabedrock.protocol.BedrockProtocol;
+import com.viaversion.viaversion.util.Key;
+import com.viaversion.nbt.tag.StringTag;
+import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.blockentity.BlockEntity;
 import com.viaversion.viaversion.api.minecraft.blockentity.BlockEntityImpl;
@@ -26,32 +30,29 @@ import net.raphimc.viabedrock.protocol.rewriter.BlockEntityRewriter;
 
 public class DecoratedPotBlockEntityRewriter implements BlockEntityRewriter.Rewriter {
 
+    private static final String[] SIDES = {"back", "left", "right", "front"};
+
+    /** @return the Java item for one entry of a Bedrock pot's sherds, which have the same names on both editions */
+    public static String javaSherd(final Object sherd) {
+        final String identifier = sherd instanceof StringTag name ? Key.namespaced(name.getValue()) : "";
+        return BedrockProtocol.MAPPINGS.getJavaItems().containsKey(identifier) ? identifier : "minecraft:brick";
+    }
+
     @Override
     public BlockEntity toJava(final UserConnection user, final BedrockBlockEntity bedrockBlockEntity) {
-        //final CompoundTag bedrockTag = bedrockBlockEntity.tag();
+        final CompoundTag bedrockTag = bedrockBlockEntity.tag();
         final CompoundTag javaTag = new CompoundTag();
 
-        // TODO: 26.3
-        /*final ListTag<StringTag> bedrockSherds = bedrockTag.getListTag("sherds", StringTag.class);
-         * if (bedrockSherds != null) {
-         *     final ListTag<StringTag> javaSherds = new ListTag<>(StringTag.class);
-         *     for (StringTag bedrockSherd : bedrockSherds) {
-         *         final String bedrockIdentifier = bedrockSherd.getValue();
-         *         final BedrockMappingData.JavaItemMapping itemMapping = BedrockProtocol.MAPPINGS.getBedrockToJavaMetaItems().getOrDefault(bedrockIdentifier, Collections.emptyMap()).getOrDefault(null, null);
-         *         if (itemMapping != null) {
-         *             javaSherds.add(new StringTag(itemMapping.identifier()));
-         *         } else if (bedrockIdentifier.isEmpty()) {
-         *             javaSherds.add(new StringTag("minecraft:brick"));
-         *         } else {
-         *             ViaBedrock.getPlatform().getLogger().log(Level.WARNING, "Missing item: " + bedrockIdentifier);
-         *             javaSherds.add(new StringTag("minecraft:brick"));
-         *         }
-         *     }
-         *     javaTag.put("sherds", javaSherds);
-         * }
-         * this.copyItem(user, bedrockTag, javaTag, "item");
-         * this.copy(bedrockTag, javaTag, "LootTable", StringTag.class);
-         * this.copy(bedrockTag, javaTag, "LootTableSeed", IntTag.class);*/
+        if (bedrockTag.get("sherds") instanceof ListTag<?> sherds) {
+            final CompoundTag javaSherds = new CompoundTag();
+            for (int i = 0; i < SIDES.length && i < sherds.size(); i++) {
+                final CompoundTag item = new CompoundTag();
+                item.putString("id", javaSherd(sherds.get(i)));
+                javaSherds.put(SIDES[i], item);
+            }
+            javaTag.put("sherds", javaSherds);
+        }
+        this.copyItem(user, bedrockTag, javaTag, "item");
 
         return new BlockEntityImpl(bedrockBlockEntity.packedXZ(), bedrockBlockEntity.y(), -1, javaTag);
     }

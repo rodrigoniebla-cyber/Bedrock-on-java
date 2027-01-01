@@ -19,6 +19,12 @@ package net.raphimc.viabedrock.protocol.rewriter;
 
 import net.raphimc.viabedrock.protocol.data.enums.DyeColor;
 import net.raphimc.viabedrock.protocol.data.BannerPatterns;
+import net.raphimc.viabedrock.protocol.data.ProtocolConstants;
+import net.raphimc.viabedrock.protocol.rewriter.blockentity.DecoratedPotBlockEntityRewriter;
+import com.viaversion.viaversion.api.minecraft.item.data.PotDecorations26_3;
+import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
+import com.viaversion.viaversion.api.minecraft.item.data.Fireworks;
+import com.viaversion.viaversion.api.minecraft.item.data.FireworkExplosion;
 import com.viaversion.viaversion.api.minecraft.item.data.trim.ArmorTrim26_3;
 import com.viaversion.viaversion.api.minecraft.item.data.WrittenBook;
 import com.viaversion.viaversion.api.minecraft.item.data.WritableBook;
@@ -116,6 +122,28 @@ public final class ItemDataRewriter {
                 if (material != -1 && pattern != -1) {
                     javaItem.dataContainer().set(StructuredDataKey.TRIM26_3, new ArmorTrim26_3(Holder.of(material), Holder.of(pattern)));
                 }
+            }
+
+            if (bedrockTag.get("Fireworks") instanceof CompoundTag fireworks) {
+                final List<FireworkExplosion> explosions = new ArrayList<>();
+                if (fireworks.get("Explosions") instanceof ListTag<?> list) {
+                    for (Object explosion : list) {
+                        if (explosion instanceof CompoundTag explosionTag) {
+                            explosions.add(ItemVariants.explosion(explosionTag, 0));
+                        }
+                    }
+                }
+                javaItem.dataContainer().set(StructuredDataKey.FIREWORKS,
+                    new Fireworks(Math.max(0, fireworks.getByte("Flight", (byte) 1)), explosions.toArray(new FireworkExplosion[0])));
+            }
+
+            if (bedrockTag.get("sherds") instanceof ListTag<?> sherds && sherds.size() == 4) {
+                final Item[] sides = new Item[4]; // back, left, right, front
+                for (int i = 0; i < sides.length; i++) {
+                    final String sherd = DecoratedPotBlockEntityRewriter.javaSherd(sherds.get(i));
+                    sides[i] = new StructuredItem(BedrockProtocol.MAPPINGS.getJavaItems().get(sherd), 1, ProtocolConstants.createStructuredDataContainer());
+                }
+                javaItem.dataContainer().set(VersionedTypes.V26_4.structuredDataKeys().potDecorations, new PotDecorations26_3(sides[0], sides[1], sides[2], sides[3]));
             }
 
             if (bedrockTag.get("pages") instanceof ListTag<?> pages) {

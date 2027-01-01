@@ -71,7 +71,7 @@ public final class AnvilCombine {
                 cost += used;
                 applied = true;
             } else if (damage > 0 && sameItem && repair.maxDurability() > 0) {
-                damage -= repair.maxDurability() - damage(material) + repair.maxDurability() * 12 / 100;
+                damage -= repair.maxDurability() - damage(material) + repair.maxDurability() * (inputName.endsWith("_spear") ? 7 : 12) / 100;
                 cost += 2;
                 applied = true;
             }
