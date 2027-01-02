@@ -122,6 +122,7 @@ public class BedrockProtocol extends StatelessTransitionProtocol<ClientboundBedr
         LoginPackets.register(this);
         ConfigurationPackets.register(this);
         PlayPackets.register(this);
+        MapPackets.register(this);
         MultiStatePackets.register(this);
         ResourcePackPackets.register(this);
         JoinPackets.register(this);

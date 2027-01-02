@@ -90,6 +90,7 @@ public final class ItemDataRewriter {
 
             if (bedrockTag.get("map_uuid") instanceof NumberTag uuidTag) {
                 javaItem.dataContainer().set(StructuredDataKey.MAP_ID, user.get(MapTracker.class).getJavaId(uuidTag.asLong()));
+                user.get(MapTracker.class).requestPicture(uuidTag.asLong());
             }
 
             if (bedrockTag.get("Patterns") instanceof ListTag<?> patterns) {
