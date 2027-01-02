@@ -372,7 +372,7 @@ public abstract class Container {
         final SpecialRecipes.Result result = SpecialRecipes.find(gridItems, gridSlots, gridWidth, item -> items.getItems().inverse().get(item.identifier()),
             identifier -> items.getItems().get(identifier), BedrockProtocol.MAPPINGS::maxDurability);
         final int networkId = result != null ? this.user.get(CraftingRecipeStorage.class).multiRecipe(result.recipe()) : 0;
-        return networkId != 0 ? new CraftingRecipeStorage.Match(networkId, result.output(), result.consumed()) : null;
+        return networkId != 0 ? new CraftingRecipeStorage.Match(networkId, result.output(), List.of(), result.consumed()) : null;
     }
 
     private List<InventoryStackRequest.Action> handleCrafting(final byte button, final ContainerInput action,
@@ -424,6 +424,9 @@ public abstract class Container {
         if (maxCrafts <= 0) {
             return List.of();
         }
+        // The server wants every extra result to be put somewhere, for example the empty buckets of a cake.
+        final List<ExtraOutput> extraOutputs = this.placeExtraOutputs(recipe, hud);
+        hasRemainder |= !extraOutputs.isEmpty();
 
         final int crafts;
         final SlotRef destination;
@@ -452,7 +455,7 @@ public abstract class Container {
             }
         }
 
-        if (hasRemainder && !this.craftingRemaindersFit(recipe.consumedSlots(), inventory, output, action, button, crafts)) {
+        if (hasRemainder && !this.craftingRemaindersFit(recipe.consumedSlots(), extraOutputs, inventory, output, action, button, crafts)) {
             return List.of();
         }
 
@@ -481,12 +484,12 @@ public abstract class Container {
                 keptBook = consumed.slot();
             }
             actions.add(new InventoryStackRequest.Consume(consumedAmount, this.requestSlot(hud, consumed.slot(), ingredient)));
-            if (!book && !this.craftingRemainder(ingredient).isEmpty()) {
+            if (!book && extraOutputs.isEmpty() && !this.craftingRemainder(ingredient).isEmpty()) {
                 actions.add(new InventoryStackRequest.Create(consumed.slot()));
             }
         }
 
-        if (keptBook != -1) {
+        if (keptBook != -1 || !extraOutputs.isEmpty()) {
             actions.add(new InventoryStackRequest.Create(0));
         }
         if (action == ContainerInput.QUICK_MOVE) {
@@ -511,7 +514,7 @@ public abstract class Container {
             final BedrockItem ingredient = hud.getItem(consumed.slot());
             final int consumedAmount = consumed.count() * crafts;
             BedrockItem remaining = this.withRemovedAmount(ingredient, consumedAmount);
-            final BedrockItem remainder = this.craftingRemainder(ingredient);
+            final BedrockItem remainder = extraOutputs.isEmpty() ? this.craftingRemainder(ingredient) : BedrockItem.empty();
             if (!remainder.isEmpty()) {
                 int remainderAmount = remainder.amount() * consumedAmount;
                 if (remaining.isEmpty()) {
@@ -529,8 +532,55 @@ public abstract class Container {
             }
             hud.setPredictedItem(consumed.slot(), this.markModified(remaining, requestId));
         }
+        int created = 0;
+        for (ExtraOutput extra : extraOutputs) {
+            if (extra.index() != created) {
+                created = extra.index();
+                actions.add(new InventoryStackRequest.Create(created));
+            }
+            if (extra.slot() == -1) {
+                this.addCraftOutputToInventory(actions, inventory, extra.item(), extra.item().amount(), requestId);
+                continue;
+            }
+            actions.add(new InventoryStackRequest.Place(extra.item().amount(), this.createdOutputSlot(requestId), this.requestSlot(hud, extra.slot(), BedrockItem.empty())));
+            hud.setPredictedItem(extra.slot(), this.markModified(extra.item(), requestId));
+        }
         this.updateCraftingOutput(tracker);
         return actions;
+    }
+
+    /** One stack of an extra result and the grid slot it goes to, or -1 for the inventory. The index is its position in the recipe's results. */
+    private record ExtraOutput(int index, int slot, BedrockItem item) {
+    }
+
+    private List<ExtraOutput> placeExtraOutputs(final CraftingRecipeStorage.Match recipe, final Container hud) {
+        // Like in Java, an ingredient leaves its container in its own slot. Other results go to any slot that gets empty.
+        final List<Integer> free = new ArrayList<>();
+        for (boolean container : new boolean[]{true, false}) {
+            for (CraftingRecipeStorage.ConsumedSlot consumed : recipe.consumedSlots()) {
+                final BedrockItem ingredient = hud.getItem(consumed.slot());
+                if (ingredient.amount() == consumed.count() && this.craftingRemainder(ingredient).isEmpty() != container) {
+                    free.add(consumed.slot());
+                }
+            }
+        }
+        final List<ExtraOutput> placed = new ArrayList<>();
+        for (int i = 0; i < recipe.extraOutputs().size(); i++) {
+            final BedrockItem extra = recipe.extraOutputs().get(i);
+            int left = extra.amount();
+            while (left > 0) {
+                if (free.isEmpty()) {
+                    placed.add(new ExtraOutput(i + 1, -1, this.withAmount(extra, left)));
+                    break;
+                }
+                final int slot = free.remove(0);
+                final boolean ownSlot = !this.craftingRemainder(hud.getItem(slot)).isDifferent(extra);
+                final int amount = ownSlot ? 1 : left;
+                placed.add(new ExtraOutput(i + 1, slot, this.withAmount(extra, amount)));
+                left -= amount;
+            }
+        }
+        return placed;
     }
 
     // Java reverse quick-move scans hotbar 8..0, then main inventory 35..9.
@@ -1093,7 +1143,7 @@ public abstract class Container {
         return totalAmount - remaining;
     }
 
-    private boolean craftingRemaindersFit(final List<CraftingRecipeStorage.ConsumedSlot> consumedSlots,
+    private boolean craftingRemaindersFit(final List<CraftingRecipeStorage.ConsumedSlot> consumedSlots, final List<ExtraOutput> extraOutputs,
                                           final InventoryContainer inventory, final BedrockItem output,
                                           final ContainerInput action, final byte button, final int crafts) {
         final BedrockItem[] simulatedInventory = inventory.getItems();
@@ -1103,6 +1153,14 @@ public abstract class Container {
             }
         } else if (action == ContainerInput.SWAP) {
             simulatedInventory[button] = output.copy();
+        }
+        if (!extraOutputs.isEmpty()) {
+            for (ExtraOutput extra : extraOutputs) {
+                if (extra.slot() == -1 && this.addToInventory(simulatedInventory, extra.item(), extra.item().amount(), true) < extra.item().amount()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         for (CraftingRecipeStorage.ConsumedSlot consumed : consumedSlots) {

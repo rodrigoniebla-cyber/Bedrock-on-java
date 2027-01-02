@@ -84,7 +84,7 @@ public final class CraftingRecipeStorage extends StoredObject {
         }
 
         final PacketWrapper updateRecipes = PacketWrapper.create(ClientboundPackets26_4.UPDATE_RECIPES, this.user());
-        updateRecipes.write(Types.VAR_INT, 3); // item sets
+        updateRecipes.write(Types.VAR_INT, 4); // item sets
         for (int slot = 0; slot < 3; slot++) {
             final Set<Integer> accepted = new LinkedHashSet<>();
             for (Smithing recipe : this.smithing.values()) {
@@ -95,6 +95,19 @@ public final class CraftingRecipeStorage extends StoredObject {
             updateRecipes.write(Types.STRING, "minecraft:smithing_" + (slot == 0 ? "template" : slot == 1 ? "base" : "addition")); // name
             updateRecipes.write(Types.VAR_INT_ARRAY_PRIMITIVE, accepted.stream().mapToInt(Integer::intValue).toArray()); // items
         }
+        // Java starts to eat a food that it doesn't know can be cooked. A potato then never reaches the campfire.
+        final Set<Integer> campfire = new LinkedHashSet<>();
+        for (Recipe recipe : this.recipes.values()) {
+            if (recipe.station().equals("campfire") || recipe.station().equals("soul_campfire")) {
+                for (Ingredient ingredient : recipe.ingredients()) {
+                    for (int id : BedrockRecipeBook.javaChoices(items, ingredient)) {
+                        campfire.add(id);
+                    }
+                }
+            }
+        }
+        updateRecipes.write(Types.STRING, "minecraft:campfire_input"); // name
+        updateRecipes.write(Types.VAR_INT_ARRAY_PRIMITIVE, campfire.stream().mapToInt(Integer::intValue).toArray()); // items
         updateRecipes.write(Types.VAR_INT, this.cuts.size()); // stonecutter recipes
         for (Cut cut : this.cuts) {
             updateRecipes.write(Types.HOLDER_SET, HolderSet.of(cut.javaInputs())); // ingredient
@@ -278,7 +291,7 @@ public final class CraftingRecipeStorage extends StoredObject {
         final List<ConsumedSlot> consumed = recipe.shaped()
             ? this.matchShaped(recipe, gridItems, gridSlots, gridWidth)
             : this.matchShapeless(recipe, gridItems, gridSlots);
-        return consumed != null ? new Match(recipe.networkId(), recipe.output().copy(), consumed) : null;
+        return consumed != null ? new Match(recipe.networkId(), recipe.output().copy(), recipe.extraOutputs(), consumed) : null;
     }
 
     private Recipe readShaped(final PacketWrapper wrapper, final Type<BedrockItem> itemType) {
@@ -289,7 +302,7 @@ public final class CraftingRecipeStorage extends StoredObject {
         if (ingredients.size() != width * height) {
             throw new IllegalStateException("Invalid shaped recipe ingredient count: " + ingredients.size() + " != " + (width * height));
         }
-        final BedrockItem output = this.readFirstOutput(wrapper, itemType);
+        final List<BedrockItem> outputs = this.readOutputs(wrapper, itemType);
         wrapper.read(BedrockTypes.LONG_LE); // UUID most-significant bits
         wrapper.read(BedrockTypes.LONG_LE); // UUID least-significant bits
         final String station = wrapper.read(BedrockTypes.STRING);
@@ -297,32 +310,33 @@ public final class CraftingRecipeStorage extends StoredObject {
         final boolean assumeSymmetry = wrapper.read(Types.BOOLEAN);
         final int unlock = this.readOptionalRequirement(wrapper);
         final int networkId = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
-        return new Recipe(networkId, name, station, unlock, width, height, ingredients, output, true, assumeSymmetry);
+        return new Recipe(networkId, name, station, unlock, width, height, ingredients, outputs.get(0), outputs.subList(1, outputs.size()), true, assumeSymmetry);
     }
 
     private Recipe readShapeless(final PacketWrapper wrapper, final Type<BedrockItem> itemType) {
         final String name = wrapper.read(BedrockTypes.STRING);
         final List<Ingredient> ingredients = this.readIngredients(wrapper);
-        final BedrockItem output = this.readFirstOutput(wrapper, itemType);
+        final List<BedrockItem> outputs = this.readOutputs(wrapper, itemType);
         wrapper.read(BedrockTypes.LONG_LE); // UUID most-significant bits
         wrapper.read(BedrockTypes.LONG_LE); // UUID least-significant bits
         final String station = wrapper.read(BedrockTypes.STRING);
         wrapper.read(BedrockTypes.VAR_INT); // priority
         final int unlock = this.readOptionalRequirement(wrapper);
         final int networkId = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
-        return new Recipe(networkId, name, station, unlock, 0, 0, ingredients, output, false, false);
+        return new Recipe(networkId, name, station, unlock, 0, 0, ingredients, outputs.get(0), outputs.subList(1, outputs.size()), false, false);
     }
 
-    private BedrockItem readFirstOutput(final PacketWrapper wrapper, final Type<BedrockItem> itemType) {
+    /** @return at least one item. Any further ones are extra results, like the empty buckets of a cake */
+    private List<BedrockItem> readOutputs(final PacketWrapper wrapper, final Type<BedrockItem> itemType) {
         final int outputCount = wrapper.read(BedrockTypes.UNSIGNED_VAR_INT);
-        BedrockItem output = BedrockItem.empty();
+        final List<BedrockItem> outputs = new ArrayList<>(Math.max(1, outputCount));
         for (int i = 0; i < outputCount; i++) {
-            final BedrockItem item = wrapper.read(itemType); // NetworkItemInstanceDescriptorData
-            if (i == 0) {
-                output = item;
-            }
+            outputs.add(wrapper.read(itemType)); // NetworkItemInstanceDescriptorData
         }
-        return output;
+        if (outputs.isEmpty()) {
+            outputs.add(BedrockItem.empty());
+        }
+        return outputs;
     }
 
     private List<Ingredient> readIngredients(final PacketWrapper wrapper) {
@@ -525,7 +539,7 @@ public final class CraftingRecipeStorage extends StoredObject {
     }
 
     record Recipe(int networkId, String name, String station, int unlock, int width, int height, List<Ingredient> ingredients,
-                  BedrockItem output, boolean shaped, boolean assumeSymmetry) {
+                  BedrockItem output, List<BedrockItem> extraOutputs, boolean shaped, boolean assumeSymmetry) {
     }
 
     /** @param output the upgraded item, or null if the recipe adds a trim */
@@ -544,7 +558,7 @@ public final class CraftingRecipeStorage extends StoredObject {
     public record ConsumedSlot(int slot, int count) {
     }
 
-    public record Match(int networkId, BedrockItem output, List<ConsumedSlot> consumedSlots) {
+    public record Match(int networkId, BedrockItem output, List<BedrockItem> extraOutputs, List<ConsumedSlot> consumedSlots) {
     }
 
 }
