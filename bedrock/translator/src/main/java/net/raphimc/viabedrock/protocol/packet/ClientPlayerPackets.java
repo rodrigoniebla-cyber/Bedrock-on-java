@@ -522,6 +522,8 @@ public final class ClientPlayerPackets {
                         // Instant mining has no STOP packet, including host-confirmed Fabric breaks.
                         predictions.trackPredictedBreak(sequence, position,
                             wrapper.user().getChannel().attr(BlockPlacementPredictionTracker.DEFERRED_BREAK_SEQUENCE).getAndSet(null));
+                        // Otherwise the host keeps mining this spot and breaks the next block placed there.
+                        predictions.awaitBreakEnd(position, System.nanoTime());
                         clientPlayer.setBlockBreakingInfo(null);
                     } else if (clientPlayer.javaGameMode() == GameMode.CREATIVE) {
                         predictions.rememberInstantBreakSound(position, System.nanoTime());
