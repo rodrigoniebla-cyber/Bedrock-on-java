@@ -123,7 +123,7 @@ final class CraftingRecipeStorageTest {
 
     private static CraftingRecipeStorage.Recipe vanilla(final CraftingRecipeStorage.Recipe recipe) {
         return new CraftingRecipeStorage.Recipe(recipe.networkId(), recipe.name().replace("fixture:", "minecraft:"), recipe.station(), recipe.unlock(),
-            recipe.width(), recipe.height(), recipe.ingredients(), recipe.output(), recipe.shaped(), recipe.assumeSymmetry());
+            recipe.width(), recipe.height(), recipe.ingredients(), recipe.output(), recipe.extraOutputs(), recipe.shaped(), recipe.assumeSymmetry());
     }
 
     @Test
@@ -173,8 +173,8 @@ final class CraftingRecipeStorageTest {
     @Test
     void layoutsKeepGridShapePositionsAndEmptySlots() {
         final List<int[]> slots = List.of(new int[]{1}, new int[0], new int[]{2});
-        final var row = new CraftingRecipeStorage.Recipe(1, "row", "crafting_table", 0, 3, 1, List.of(), new BedrockItem(5), true, false);
-        final var column = new CraftingRecipeStorage.Recipe(2, "column", "crafting_table", 0, 1, 3, List.of(), new BedrockItem(5), true, false);
+        final var row = new CraftingRecipeStorage.Recipe(1, "row", "crafting_table", 0, 3, 1, List.of(), new BedrockItem(5), List.of(), true, false);
+        final var column = new CraftingRecipeStorage.Recipe(2, "column", "crafting_table", 0, 1, 3, List.of(), new BedrockItem(5), List.of(), true, false);
         final var layout = new BedrockRecipeBook.Layout(1, row, slots);
         assertNotEquals(layout, new BedrockRecipeBook.Layout(1, column, slots));
         assertNotEquals(layout, new BedrockRecipeBook.Layout(1, row, List.of(new int[0], new int[]{1}, new int[]{2})));
@@ -212,7 +212,7 @@ final class CraftingRecipeStorageTest {
         final var ingredient = recipes.recipes().iterator().next().ingredients().get(0);
         final var emptySlot = new CraftingRecipeStorage.Ingredient(CraftingRecipeStorage.IngredientType.EMPTY, null, 0, 0);
         final var recipe = new CraftingRecipeStorage.Recipe(11, "test", "crafting_table", 0, 3, 1,
-            List.of(ingredient, emptySlot, ingredient), new BedrockItem(5), true, false);
+            List.of(ingredient, emptySlot, ingredient), new BedrockItem(5), List.of(), true, false);
         final var planner = new RecipePlacement(recipes, item -> 64);
         assertTrue(planner.plan(recipe, logs(8), empty(4), 2, false).isEmpty());
         assertEquals(List.of(new RecipePlacement.Move(0, 3, 4, true), new RecipePlacement.Move(0, 5, 4, true)),

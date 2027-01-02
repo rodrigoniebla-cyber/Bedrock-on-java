@@ -502,6 +502,7 @@
     "features.bedrock.block.MixinSeaPickleBlock",
     "features.bedrock.block.MixinTrapDoorBlock",
     "features.bedrock.chat.MixinClientSuggestionContext",
+    "features.bedrock.entity.MixinBrushItem_Bedrock",
     "features.bedrock.entity.MixinEntityRenderer",
     "features.bedrock.entity.MixinMultiPlayerGameMode",
     "features.bedrock.entity.MixinMultiPlayerGameMode_Spear",

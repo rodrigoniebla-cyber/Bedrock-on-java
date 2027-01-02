@@ -12,3 +12,6 @@ uses it, and both sides write down what they see. The Python scripts compare the
 
 These are working scripts and not part of the release test. `@WORK@` and `@REPO@` stand for the work folder and this
 repository, so fill those in first.
+
+Every other function (crafting, smelting, enchanting, potions, inventory moves, breaking, tools, weapons and armor)
+has a row for each item in [FUNCTIONS.tsv](FUNCTIONS.tsv).

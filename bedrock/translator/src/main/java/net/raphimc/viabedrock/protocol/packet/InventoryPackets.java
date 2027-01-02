@@ -1023,6 +1023,7 @@ public final class InventoryPackets {
             // In order with the clicks, which may still wait for the server.
             user.get(InventoryRequestTracker.class).executeWhenIdle(() -> user.get(InventoryTracker.class).selectBundleItem(slot, index));
         });
+        protocol.registerServerbound(ServerboundPackets26_3.EDIT_BOOK, null, BookEditing::handle);
         protocol.registerServerbound(ServerboundPackets26_3.RENAME_ITEM, null, wrapper -> {
             wrapper.cancel();
             final String name = wrapper.read(Types.STRING);

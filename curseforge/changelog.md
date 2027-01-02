@@ -1,3 +1,11 @@
+## 1.6.7
+
+- You can write in a book and quill and sign it. Before, the server never got the text
+- Holding a brush on suspicious sand and gravel uncovers what is inside
+- Spears hit when you jab, and Lunge throws you forward
+- Cake can be crafted, and you get the three buckets back
+- Potatoes can be put on a campfire
+
 ## 1.6.6
 
 - Maps work on Bedrock: they draw the land and show where you are, in your hand and in item frames. Before, every map was blank
