@@ -504,6 +504,7 @@
     "features.bedrock.chat.MixinClientSuggestionContext",
     "features.bedrock.entity.MixinEntityRenderer",
     "features.bedrock.entity.MixinMultiPlayerGameMode",
+    "features.bedrock.entity.MixinMultiPlayerGameMode_Spear",
     "features.bedrock.entity.MixinPlayerName",
     "features.bedrock.entity.MixinSectionCompiler",
     "features.bedrock.inventory.MixinInventoryScreen",

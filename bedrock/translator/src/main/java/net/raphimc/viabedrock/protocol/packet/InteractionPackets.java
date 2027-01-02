@@ -91,6 +91,37 @@ public final class InteractionPackets {
             transactionPacket.sendToServer(BedrockProtocol.class);
             return true;
         }
+        if (action == PlayerActionAction.STAB) {
+            // The server looks for the targets of a spear itself, and also lunges
+            final ClientPlayerEntity player = wrapper.user().get(EntityTracker.class).getClientPlayer();
+            if (player.isDead() || inventory.getSelectedHotbarItem().isEmpty()) {
+                return true;
+            }
+            final BedrockInventoryTransaction transaction = new BedrockInventoryTransaction(
+                0,
+                null,
+                null,
+                ComplexInventoryTransaction_Type.ItemUseTransaction,
+                new InventoryTransactionData.UseItemTransactionData(
+                    ItemUseActionType.Use_As_Attack,
+                    ItemUseTriggerType.Unknown,
+                    new BlockPosition(0, 0, 0),
+                    255, // block face
+                    inventory.getSelectedHotbarSlot(),
+                    HandSlot.Mainhand,
+                    inventory.getSelectedHotbarItem(),
+                    player.position(),
+                    Position3f.ZERO,
+                    0, // block runtime id
+                    ItemUsePredictedResult.Failure,
+                    ItemUseClientCooldownState.Off
+                )
+            );
+            final PacketWrapper transactionPacket = PacketWrapper.create(ServerboundBedrockPackets.INVENTORY_TRANSACTION, wrapper.user());
+            transactionPacket.write(transactionRewriter.getInventoryTransactionType(), transaction);
+            transactionPacket.sendToServer(BedrockProtocol.class);
+            return true;
+        }
 
         if (action == PlayerActionAction.CANCEL_USE_ITEM) {
             // Bedrock has no transaction for this, and a release would fire bows and tridents
