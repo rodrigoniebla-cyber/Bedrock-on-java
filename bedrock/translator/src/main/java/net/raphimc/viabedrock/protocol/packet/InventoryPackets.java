@@ -710,6 +710,9 @@ public final class InventoryPackets {
                     correctedContainers.add(container);
                 }
 
+                if (result == ItemStackNetResult.Success) {
+                    inventoryTracker.refreshNewMaps(pending.actions());
+                }
                 if (javaClientManagedFailure) {
                     if (pending.javaCursorOnFailure() != null) {
                         // Minecraft 26.2 deliberately ignores SET_CURSOR_ITEM while its creative

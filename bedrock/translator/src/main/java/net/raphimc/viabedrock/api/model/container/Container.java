@@ -472,15 +472,23 @@ public abstract class Container {
         final List<InventoryStackRequest.Action> actions = new ArrayList<>();
         actions.add(new InventoryStackRequest.CraftRecipe(recipe.networkId(), crafts));
         actions.add(new InventoryStackRequest.CraftResultsDeprecated(List.of(output.copy()), crafts));
+        int keptBook = -1; // Copying a book has two results: the copies and the original, which goes back into the grid.
         for (CraftingRecipeStorage.ConsumedSlot consumed : recipe.consumedSlots()) {
             final BedrockItem ingredient = hud.getItem(consumed.slot());
             final int consumedAmount = consumed.count() * crafts;
+            final boolean book = "minecraft:written_book".equals(this.user.get(ItemRewriter.class).getItems().inverse().get(ingredient.identifier()));
+            if (book) {
+                keptBook = consumed.slot();
+            }
             actions.add(new InventoryStackRequest.Consume(consumedAmount, this.requestSlot(hud, consumed.slot(), ingredient)));
-            if (!this.craftingRemainder(ingredient).isEmpty()) {
+            if (!book && !this.craftingRemainder(ingredient).isEmpty()) {
                 actions.add(new InventoryStackRequest.Create(consumed.slot()));
             }
         }
 
+        if (keptBook != -1) {
+            actions.add(new InventoryStackRequest.Create(0));
+        }
         if (action == ContainerInput.QUICK_MOVE) {
             this.addCraftOutputToInventory(actions, inventory, output, crafts * output.amount(), requestId);
         } else {
@@ -493,6 +501,10 @@ public abstract class Container {
                 ? this.withAmount(output, output.amount())
                 : this.withAmount(destinationItem, destinationItem.amount() + output.amount());
             destination.container().setPredictedItem(destination.slot(), this.markModified(newDestination, requestId));
+        }
+        if (keptBook != -1) {
+            actions.add(new InventoryStackRequest.Create(1));
+            actions.add(new InventoryStackRequest.Place(1, this.createdOutputSlot(requestId), this.requestSlot(hud, keptBook, BedrockItem.empty())));
         }
 
         for (CraftingRecipeStorage.ConsumedSlot consumed : recipe.consumedSlots()) {

@@ -1,3 +1,12 @@
+## 1.6.5
+
+- More recipes work in the crafting grid: combining two worn tools, fireworks with extra gunpowder and effects, decorated pots from sherds, and copying books, maps and banners
+- Decorated pots show their sherds
+- F moves the item under the mouse to the offhand in the inventory
+- Doors, beds, vines and other blocks the server refuses disappear sooner
+- The carrot on a stick and warped fungus on a stick get offers at the enchanting table
+- Two spears combined on an anvil show the durability the server gives
+
 ## 1.6.4
 
 - Add-ons and resource packs on Bedrock worlds and Realms work much better: their blocks, items, armor, food, tools, spawn eggs and mobs have the right look and size, and turn the right way

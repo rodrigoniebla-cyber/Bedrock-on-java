@@ -102,7 +102,8 @@ public final class SpecialRecipes {
         if (durability <= 0 || first.item().identifier() != second.item().identifier() || first.item().amount() != 1 || second.item().amount() != 1) {
             return null;
         }
-        final int left = durability - damage(first.item()) + durability - damage(second.item()) + durability * 5 / 100;
+        final int left = durability - damage(first.item()) + durability - damage(second.item())
+            + (first.name().endsWith("_spear") ? 0 : durability * 5 / 100); // the server gives spears no bonus
         final BedrockItem result = new BedrockItem(first.item().identifier());
         final CompoundTag tag = new CompoundTag();
         tag.putInt("Damage", Math.max(0, durability - left));

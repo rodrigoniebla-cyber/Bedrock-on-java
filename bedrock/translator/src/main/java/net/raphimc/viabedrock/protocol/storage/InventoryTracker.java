@@ -17,6 +17,7 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import net.raphimc.viabedrock.api.model.container.SpecialRecipes;
 import net.raphimc.viabedrock.api.model.container.CraftingTableContainer;
 import com.google.common.collect.EvictingQueue;
 import com.viaversion.viaversion.api.connection.StoredObject;
@@ -36,6 +37,7 @@ import net.raphimc.viabedrock.api.model.container.player.HudContainer;
 import net.raphimc.viabedrock.api.model.container.player.InventoryContainer;
 import net.raphimc.viabedrock.api.model.container.player.OffhandContainer;
 import net.raphimc.viabedrock.api.util.PacketFactory;
+import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
 import net.raphimc.viabedrock.protocol.model.inventory.BedrockInventoryTransaction;
 import net.raphimc.viabedrock.protocol.model.inventory.InventoryTransactionData;
 import net.raphimc.viabedrock.protocol.rewriter.InventoryTransactionRewriter;
@@ -94,6 +96,7 @@ public class InventoryTracker extends StoredObject {
     private int playerInventoryRefreshTicks;
     private boolean javaInventoryRefreshPending;
     private boolean playerInventoryResyncPending;
+    private boolean newMapPending;
     private boolean offhandSwapPending;
     private boolean offhandSwapInProgress;
     private boolean syntheticInventoryOpen;
@@ -293,6 +296,24 @@ public class InventoryTracker extends StoredObject {
         this.playerInventoryRefreshTicks = PLAYER_INVENTORY_REFRESH_DELAY_TICKS;
         this.javaInventoryRefreshPending = true;
         this.playerInventoryResyncPending = true;
+    }
+
+    /**
+     * An enlarged or locked map gets a new id, which the server only tells when it sends the slot again.
+     * It can't send the cursor again, so this waits until the map is in the inventory.
+     */
+    public void refreshNewMaps(final List<InventoryStackRequest.Action> actions) {
+        final CraftingRecipeStorage recipes = this.user().get(CraftingRecipeStorage.class);
+        for (final InventoryStackRequest.Action action : actions) {
+            final int recipe = action instanceof InventoryStackRequest.CraftRecipe craft ? craft.recipeNetworkId()
+                : action instanceof InventoryStackRequest.CraftRecipeOptional craft ? craft.recipeNetworkId() : 0;
+            this.newMapPending |= recipe != 0 && (recipe == recipes.multiRecipe(SpecialRecipes.EXTEND_MAP)
+                || recipe == recipes.multiRecipe(CraftingRecipeStorage.EXTEND_MAP) || recipe == recipes.multiRecipe(CraftingRecipeStorage.LOCK_MAP));
+        }
+        if (this.newMapPending && this.hudContainer.getItem(0).isEmpty()) {
+            this.newMapPending = false;
+            this.schedulePlayerInventoryResync(false);
+        }
     }
 
     public void schedulePlayerInventoryResync() {
