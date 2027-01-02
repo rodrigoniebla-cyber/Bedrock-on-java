@@ -1082,6 +1082,19 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void rejectedDoorsAndVinesDisappearWithoutWaitingForTimeout() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var start = new BlockPosition(0, 64, 0);
+        final var target = new BlockPosition(1, 64, 0);
+        tracker.trackPlacement(10, start, target, 0, 0); // an interaction that may have placed nothing
+        tracker.requestAcknowledgement(10);
+        assertFalse(tracker.resolveBlockUpdate(target, true));
+        tracker.markPlacedLocally(10);
+        assertTrue(tracker.resolveBlockUpdate(target, true));
+        assertEquals(10, tracker.pollAcknowledgement());
+    }
+
+    @Test
     public void breakConfirmationDoesNotCancelRebuildingTheSamePosition() {
         final var tracker = new BlockPlacementPredictionTracker(100);
         final var target = new BlockPosition(1, 64, 0);

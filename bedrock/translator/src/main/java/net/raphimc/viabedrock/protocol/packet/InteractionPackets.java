@@ -323,6 +323,9 @@ public final class InteractionPackets {
                 } else {
                     predictions.trackPlacement(sequence, position, target, placedState, now);
                 }
+                if (javaState > ProtocolConstants.JAVA_AIR_ID) {
+                    predictions.markPlacedLocally(sequence);
+                }
             }
             PacketFactory.sendJavaBlockChangedAck(wrapper.user(), sequence);
 

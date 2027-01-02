@@ -48,6 +48,8 @@ import java.util.logging.Level;
 
 public abstract class Container {
 
+    private static final int JAVA_OFFHAND_BUTTON = 40;
+
     private static final int BUNDLE_CAPACITY = 64;
 
     protected final UserConnection user;
@@ -787,7 +789,8 @@ public abstract class Container {
 
     private InventoryStackRequest.Action handleHotbarSwap(final short javaSlot, final byte button, final InventoryTracker tracker,
                                                           final Map<Container, BedrockItem[]> snapshots, final int requestId) {
-        if (button < 0 || button > 8) {
+        final boolean offhand = button == JAVA_OFFHAND_BUTTON;
+        if (!offhand && (button < 0 || button > 8)) {
             return null;
         }
         final SlotRef target = this.resolveJavaSlot(javaSlot, tracker);
@@ -795,8 +798,8 @@ public abstract class Container {
             return null;
         }
 
-        final InventoryContainer inventory = tracker.getInventoryContainer();
-        final int hotbarSlot = button;
+        final Container inventory = offhand ? tracker.getOffhandContainer() : tracker.getInventoryContainer();
+        final int hotbarSlot = offhand ? 0 : button;
         if (target.container() == inventory && target.slot() == hotbarSlot) {
             return null;
         }

@@ -99,6 +99,18 @@ public final class BlockPlacementPredictionTracker implements StorableObject {
     }
 
     /**
+     * Java has put a block there whose Bedrock state isn't known, such as a door, bed or vine. It can't support
+     * other blocks, but the server can still reject it before the prediction times out.
+     */
+    public void markPlacedLocally(final int sequence) {
+        for (PendingPlacement pending : this.pendingPlacements) {
+            if (pending.sequence == sequence) {
+                pending.placedLocally = true;
+            }
+        }
+    }
+
+    /**
      * A fast bridge can use an unconfirmed block as support. Each survival transaction
      * must start with the previous placement's remaining count. Keep this prediction
      * off the inventory itself so authoritative slot corrections always take priority.
@@ -231,7 +243,7 @@ public final class BlockPlacementPredictionTracker implements StorableObject {
         }
         if (authoritativeAir) {
             for (PendingPlacement pending : this.pendingPlacements) {
-                if (!pending.resolved && pending.predictedBlockState != 0 && pending.matches(position)
+                if (!pending.resolved && (pending.predictedBlockState != 0 || pending.placedLocally) && pending.matches(position)
                     && pending.kind == PredictionKind.PLACEMENT) {
                     pending.rejected = true;
                     pending.resolved = true;
@@ -448,6 +460,7 @@ public final class BlockPlacementPredictionTracker implements StorableObject {
         private int predictedBlockState;
         private PendingPlacement support;
         private boolean completedBreak;
+        private boolean placedLocally;
         private boolean rejected;
         private boolean resolved;
         private int hotbarSlot;
