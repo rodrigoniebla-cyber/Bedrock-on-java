@@ -1,3 +1,9 @@
+## 1.6.6
+
+- Maps work on Bedrock: they draw the land and show where you are, in your hand and in item frames. Before, every map was blank
+- Enlarged and locked maps show the right map after you take them
+- A sapling, flower or other block that breaks instantly no longer pops out when you place it where you just broke one
+
 ## 1.6.5
 
 - More recipes work in the crafting grid: combining two worn tools, fireworks with extra gunpowder and effects, decorated pots from sherds, and copying books, maps and banners
